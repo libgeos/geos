@@ -45,6 +45,10 @@ public:
         return true;
     }
 
+    bool hasCurvedTypes() const override {
+        return true;
+    }
+
     std::unique_ptr<CircularString> reverse() const
     {
         return std::unique_ptr<CircularString>(reverseImpl());

@@ -2,10 +2,11 @@
 // Test Suite for geos::geom::GeometryCollection class.
 
 #include <tut/tut.hpp>
+#include <tut/tut_macros.hpp>
 #include <utility.h>
 
 #include <memory>
-
+#include <geos/util.h>
 
 namespace tut {
 //
@@ -179,6 +180,39 @@ void object::test<9>
     ensure(gc->hasDimension(geos::geom::Dimension::P));
     ensure(gc->hasDimension(geos::geom::Dimension::L));
     ensure(gc->hasDimension(geos::geom::Dimension::A));
+}
+
+template<>
+template<>
+void object::test<12>()
+{
+    set_test_name("hasCurvedComponents / hasCurvedTypes");
+
+    auto geom = readWKT("GEOMETRYCOLLECTION EMPTY");
+    ensure(!geom->hasCurvedComponents());
+    ensure(!geom->hasCurvedTypes());
+    ensure_NO_THROW(geos::util::ensureNoCurvedComponents(*geom));
+
+    geom = readWKT("GEOMETRYCOLLECTION (POINT (3 4), CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0, 1 1, 2 0), (2 0, 0 0))))");
+    ensure(geom->hasCurvedComponents());
+    ensure(geom->hasCurvedTypes());
+    ensure_THROW(geos::util::ensureNoCurvedComponents(*geom), geos::util::UnsupportedOperationException);
+
+    geom = readWKT("GEOMETRYCOLLECTION (POINT (3 4), CURVEPOLYGON EMPTY)");
+    ensure(!geom->hasCurvedComponents());
+    ensure(geom->hasCurvedTypes());
+
+    geom = readWKT("GEOMETRYCOLLECTION (POINT (3 4), CURVEPOLYGON ((0 0, 1 0, 1 1, 0 0)))");
+    ensure(!geom->hasCurvedComponents());
+    ensure(geom->hasCurvedTypes());
+
+    geom = readWKT("COMPOUNDCURVE ((0 0, 1 1))");
+    ensure(!geom->hasCurvedComponents());
+    ensure(geom->hasCurvedTypes());
+
+    geom = readWKT("COMPOUNDCURVE ((0 0, 1 1), CIRCULARSTRING (1 1, 2 0, 3 1))");
+    ensure(geom->hasCurvedComponents());
+    ensure(geom->hasCurvedTypes());
 }
 
 } // namespace tut

@@ -124,6 +124,16 @@ GeometryCollection::setFlags() const {
         return;
     }
 
+    // Reset before accumulating, otherwise stale values (e.g. carried over
+    // by a clone) would never clear once flagsCalculated is invalidated.
+    flags.hasPoints = false;
+    flags.hasLines = false;
+    flags.hasPolygons = false;
+    flags.hasM = false;
+    flags.hasZ = false;
+    flags.hasCurves = false;
+    flags.hasCurvedTypes = false;
+
     for (const auto& geom : geometries) {
         flags.hasPoints |= geom->hasDimension(Dimension::P);
         flags.hasLines |= geom->hasDimension(Dimension::L);
@@ -131,6 +141,7 @@ GeometryCollection::setFlags() const {
         flags.hasM |= geom->hasM();
         flags.hasZ |= geom->hasZ();
         flags.hasCurves |= geom->hasCurvedComponents();
+        flags.hasCurvedTypes |= geom->hasCurvedTypes();
     }
 
     flags.flagsCalculated = true;
@@ -371,6 +382,11 @@ GeometryCollection::compareToSameClass(const Geometry* g) const
 bool GeometryCollection::hasCurvedComponents() const {
     setFlags();
     return flags.hasCurves;
+}
+
+bool GeometryCollection::hasCurvedTypes() const {
+    setFlags();
+    return flags.hasCurvedTypes;
 }
 
 const CoordinateXY*

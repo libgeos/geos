@@ -49,6 +49,10 @@ public:
 
     GeometryTypeId getGeometryTypeId() const override;
 
+    bool hasCurvedTypes() const override {
+        return true;
+    }
+
     bool hasDimension(Dimension::DimensionType d) const override
     {
         return d == Dimension::A;
