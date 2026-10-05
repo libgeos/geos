@@ -41,6 +41,7 @@ private:
     const geom::CoordinateSequence* pts;
     const std::size_t start;
     const std::size_t end;
+    bool curved;
 
     /*
     * Unlike JTS, we store the envelope in the FacetSequence so
@@ -52,9 +53,21 @@ private:
     double computeDistanceLineLine(const FacetSequence& facetSeq,
                                    std::vector<geom::CoordinateXY> *locs) const;
 
+    double computeDistanceArcArc(const FacetSequence& facetSeq,
+                                 std::vector<geom::CoordinateXY> *locs) const;
+
+    double computeDistanceArcLine(const FacetSequence& facetSeq,
+                                  std::vector<geom::CoordinateXY> *locs) const;
+
     static double computeDistancePointLine(const geom::CoordinateXY& pt,
                                            const FacetSequence& facetSeq,
                                            std::vector<geom::CoordinateXY> *locs);
+
+    static double computeDistancePointArc(const geom::CoordinateXY& pt,
+                                          const FacetSequence& facetSeq,
+                                          std::vector<geom::CoordinateXY> *locs);
+
+    static void updateNearestLocations(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1, std::vector<geom::CoordinateXY> *locs);
 
     static void updateNearestLocationsPointLine(const geom::CoordinateXY& pt,
                                                 const geom::CoordinateXY& q0, const geom::CoordinateXY& q1,
@@ -66,9 +79,13 @@ private:
 
     CoordinateSequenceLocation nearestLocationOnLine(const geom::CoordinateXY& pt) const;
 
+    CoordinateSequenceLocation nearestLocationOnCurve(const geom::CoordinateXY& pt) const;
+
     static std::size_t normalize(const geom::CoordinateSequence& pts, std::size_t index);
 
     void computeEnvelope();
+
+    double nearestLocations(const FacetSequence& facetSeq, std::vector<geom::CoordinateXY>* locs) const;
 
 public:
 
@@ -78,11 +95,28 @@ public:
 
     std::size_t size() const;
 
+    bool isCurved() const;
+
     bool isPoint() const;
 
+    /**
+     * Computes the distance between this and another
+     * FacetSequence.
+     *
+     * @param facetSeq the sequence to compute the distance to
+     * @return the minimum distance between the sequences
+     */
     double distance(const FacetSequence& facetSeq) const;
 
-    FacetSequence(const geom::CoordinateSequence* pts, std::size_t start, std::size_t end);
+    /**
+     * Creates a new sequence of facets based on a CoordinateSequence.
+     *
+     * @param pts the sequence containing the facet points
+     * @param isCurved whether the sequence represents a series of circular arcs
+     * @param start the index of the start point
+     * @param end the index of the end point + 1
+     */
+    FacetSequence(const geom::CoordinateSequence* pts, bool isCurved, std::size_t start, std::size_t end);
 
     /**
      * Computes the locations of the nearest points between this sequence
