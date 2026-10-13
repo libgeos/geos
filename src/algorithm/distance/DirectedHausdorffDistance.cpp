@@ -5,6 +5,7 @@
  *
  * Copyright (C) 2026 Martin Davis
  * Copyright (C) 2026 Jeroen Bloemscheer
+ * Copyright (C) 2026 ISciences LLC
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU Lesser General Public Licence as published
@@ -21,8 +22,11 @@
 
 #include <geos/algorithm/construct/IndexedPointInPolygonsLocator.h>
 #include <geos/algorithm/construct/LargestEmptyCircle.h>
+#include <geos/geom/CircularArc.h>
+#include <geos/geom/CircularString.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/CoordinateSequence.h>
+#include <geos/geom/CompoundCurve.h>
 #include <geos/geom/Dimension.h>
 #include <geos/geom/Envelope.h>
 #include <geos/geom/Geometry.h>
@@ -41,6 +45,10 @@
 
 using geos::algorithm::construct::IndexedPointInPolygonsLocator;
 using geos::algorithm::construct::LargestEmptyCircle;
+using geos::geom::CircularArc;
+using geos::geom::CircularString;
+using geos::geom::CompoundCurve;
+using geos::geom::CoordinateSequence;
 using geos::geom::CoordinateXY;
 using geos::geom::Dimension;
 using geos::geom::Envelope;
@@ -49,6 +57,7 @@ using geos::geom::GeometryComponentFilter;
 using geos::geom::LineString;
 using geos::geom::Location;
 using geos::geom::Point;
+using geos::geom::SimpleCurve;
 using geos::operation::distance::IndexedFacetDistance;
 
 namespace geos {
@@ -71,6 +80,7 @@ public:
         , isArea(geom.getDimension() >= Dimension::A)
     {
         if (isArea) {
+            util::ensureNoCurvedComponents(geom);
             ptInArea = std::make_unique<IndexedPointInPolygonsLocator>(geom);
         }
     }
@@ -91,7 +101,7 @@ public:
         return distanceToFacets.nearestPoint(p);
     }
 
-    bool isInterior(const CoordinateXY& p) const
+    bool isPointInterior(const CoordinateXY& p) const
     {
         if (!isArea) {
             return false;
@@ -99,16 +109,28 @@ public:
         return ptInArea->locate(&p) == Location::INTERIOR;
     }
 
-    bool isInterior(const CoordinateXY& p0, const CoordinateXY& p1) const
+    bool isSegmentInterior(const CoordinateXY& p0, const CoordinateXY& p1) const
     {
         if (!isArea) {
             return false;
         }
-        double segDist = distanceToFacets.distance(p0, p1);
+        double segDist = distanceToFacets.distanceSegment(p0, p1);
         if (segDist == 0.0) {
             return false;
         }
-        return isInterior(p0);
+        return isPointInterior(p0);
+    }
+
+    bool isArcInterior(const CoordinateXY& p0, const CoordinateXY& p1, const CoordinateXY& p2) const
+    {
+        if (!isArea) {
+            return false;
+        }
+        double arcDist = distanceToFacets.distanceArc(p0, p1, p2);
+        if (arcDist == 0.0) {
+            return false;
+        }
+        return isPointInterior(p0);
     }
 
     /// JTS isSameOrCollinear: both endpoints project onto the same target segment.
@@ -126,8 +148,15 @@ private:
 };
 
 DirectedHausdorffDistance::DHDSegment
-DirectedHausdorffDistance::DHDSegment::create(const CoordinateXY& p0, const CoordinateXY& p1,
-                         DirectedHausdorffDistance::TargetDistance& dist)
+DirectedHausdorffDistance::DHDSegment::create(const CircularArc& arc, TargetDistance& dist)
+{
+    DHDSegment seg(arc);
+    seg.init(dist);
+    return seg;
+}
+
+DirectedHausdorffDistance::DHDSegment
+DirectedHausdorffDistance::DHDSegment::create(const CoordinateXY& p0, const CoordinateXY& p1, TargetDistance& dist)
 {
     DHDSegment seg(p0, p1);
     seg.init(dist);
@@ -135,50 +164,82 @@ DirectedHausdorffDistance::DHDSegment::create(const CoordinateXY& p0, const Coor
 }
 
 DirectedHausdorffDistance::DHDSegment
-DirectedHausdorffDistance::DHDSegment::create(const DHDSegment& prevSeg, const CoordinateXY& p1,
-                         DirectedHausdorffDistance::TargetDistance& dist)
+DirectedHausdorffDistance::DHDSegment::create(const DHDSegment& prevSeg, const CoordinateXY& p1, TargetDistance& dist)
 {
-    DHDSegment seg(prevSeg.p1, p1);
+    DHDSegment seg(prevSeg.p1(), p1);
     seg.init(prevSeg.nearPt1, dist);
     return seg;
 }
 
-
 DirectedHausdorffDistance::PointPair
 DirectedHausdorffDistance::DHDSegment::getMaxDistPts() const
 {
-    double dist0 = p0.distance(nearPt0);
-    double dist1 = p1.distance(nearPt1);
+    double dist0 = p0().distance(nearPt0);
+    double dist1 = p1().distance(nearPt1);
     if (dist0 > dist1) {
-        return DirectedHausdorffDistance::PointPair{p0, nearPt0};
+        return DirectedHausdorffDistance::PointPair{p0(), nearPt0};
     }
-    return DirectedHausdorffDistance::PointPair{p1, nearPt1};
+    return DirectedHausdorffDistance::PointPair{p1(), nearPt1};
 }
 
 std::array<DirectedHausdorffDistance::DHDSegment, 2>
 DirectedHausdorffDistance::DHDSegment::bisect(DirectedHausdorffDistance::TargetDistance& dist) const
 {
-    CoordinateXY mid((p0.x + p1.x) / 2.0, (p0.y + p1.y) / 2.0);
+    if (isCurved()) {
+
+        const auto splitArcs = getArc().splitAtPoint(getArc().p1());
+
+#if 0
+        std::cout << "const whole = fromWKT(\"" << getArc().toString() << "\");" << std::endl;
+        std::cout << "rad " << getArc().getRadius() << std::endl;
+        std::cout << "const part1 = fromWKT(\"" << splitArcs.first.toString() << "\");" <<std::endl;
+        std::cout << "const part2 = fromWKT(\"" << splitArcs.second.toString() << "\");" << std::endl;
+#endif
+
+        const CoordinateXY& mid = splitArcs.first.p2();
+        CoordinateXY nearPtMid = dist.nearestPoint(mid);
+
+        return {
+            DHDSegment(splitArcs.first, nearPt0, nearPtMid),
+            DHDSegment(splitArcs.second, nearPtMid, nearPt1)
+        };
+    }
+
+    CoordinateXY mid((p0().x + p1().x) / 2.0, (p0().y + p1().y) / 2.0);
     CoordinateXY nearPtMid = dist.nearestPoint(mid);
+
     return {
-        DHDSegment(p0, nearPt0, mid, nearPtMid),
-        DHDSegment(mid, nearPtMid, p1, nearPt1)
+        DHDSegment(p0(), nearPt0, mid, nearPtMid),
+        DHDSegment(mid, nearPtMid, p1(), nearPt1)
     };
 }
 
-
 DirectedHausdorffDistance::DHDSegment::DHDSegment(const CoordinateXY& p0_, const CoordinateXY& p1_)
-    : p0(p0_)
-    , p1(p1_)
+    : m_pts{std::array<CoordinateXY, 2>{p0_, p1_}}
     , maxDistanceBound(-std::numeric_limits<double>::infinity())
     , maxDistance(0.0)
 {}
 
 DirectedHausdorffDistance::DHDSegment::DHDSegment(const CoordinateXY& p0_, const CoordinateXY& nearPt0_,
            const CoordinateXY& p1_, const CoordinateXY& nearPt1_)
-    : p0(p0_)
+    : m_pts{std::array<CoordinateXY, 2>{p0_, p1_}}
     , nearPt0(nearPt0_)
-    , p1(p1_)
+    , nearPt1(nearPt1_)
+    , maxDistanceBound(-std::numeric_limits<double>::infinity())
+    , maxDistance(0.0)
+{
+    computeMaxDistances();
+}
+
+DirectedHausdorffDistance::DHDSegment::DHDSegment(const CircularArc& arc)
+    : m_pts{arc}
+    , maxDistanceBound(-std::numeric_limits<double>::infinity())
+    , maxDistance(0.0)
+{}
+
+DirectedHausdorffDistance::DHDSegment::DHDSegment(const CircularArc& arc, const CoordinateXY& nearPt0_, const CoordinateXY& nearPt1_)
+    : m_pts{arc}
+    , nearPt0(nearPt0_)
     , nearPt1(nearPt1_)
     , maxDistanceBound(-std::numeric_limits<double>::infinity())
     , maxDistance(0.0)
@@ -189,8 +250,8 @@ DirectedHausdorffDistance::DHDSegment::DHDSegment(const CoordinateXY& p0_, const
 void
 DirectedHausdorffDistance::DHDSegment::init(const TargetDistance& dist)
 {
-    nearPt0 = dist.nearestPoint(p0);
-    nearPt1 = dist.nearestPoint(p1);
+    nearPt0 = dist.nearestPoint(p0());
+    nearPt1 = dist.nearestPoint(p1());
     computeMaxDistances();
 }
 
@@ -198,17 +259,17 @@ void
 DirectedHausdorffDistance::DHDSegment::init(const CoordinateXY& nearest0, const TargetDistance& dist)
 {
     nearPt0 = nearest0;
-    nearPt1 = dist.nearestPoint(p1);
+    nearPt1 = dist.nearestPoint(p1());
     computeMaxDistances();
 }
 
 void
 DirectedHausdorffDistance::DHDSegment::computeMaxDistances()
 {
-    double dist0 = p0.distance(nearPt0);
-    double dist1 = p1.distance(nearPt1);
+    double dist0 = p0().distance(nearPt0);
+    double dist1 = p1().distance(nearPt1);
     maxDistance = std::max(dist0, dist1);
-    maxDistanceBound = maxDistance + getLength() / 2.0;
+    maxDistanceBound = maxDistance + getLength() / 2.0; // TODO tighten this for arcs?
 }
 
 /* static */
@@ -256,7 +317,12 @@ DirectedHausdorffDistance::isInterior(const DHDSegment& seg) const
         return false;
     }
 
-    return targetDistance->isInterior(seg.getEndpoint(0), seg.getEndpoint(1));
+    if (seg.isCurved()) {
+        const auto& arc = seg.getArc();
+        return targetDistance->isArcInterior(arc.p0(), arc.p1(), arc.p2());
+    }
+
+    return targetDistance->isSegmentInterior(seg.getEndpoint(0), seg.getEndpoint(1));
 }
 
 /* static */
@@ -416,6 +482,9 @@ DirectedHausdorffDistance::computeDistancePoints(
     if (geom.getDimension() == Dimension::P) {
         return computeForPoints(geom, maxDistanceLimit);
     }
+    if (geom.getDimension() == Dimension::A) {
+        util::ensureNoCurvedComponents(geom);
+    }
 
     auto maxDistPtsEdge = computeForEdges(geom, tolerance, maxDistanceLimit);
     if (isBeyondLimit(pairDistance(maxDistPtsEdge), maxDistanceLimit)) {
@@ -457,7 +526,7 @@ DirectedHausdorffDistance::computeForPoints(
             const CoordinateXY* pA = geomElem->getCoordinate();
             CoordinateXY pB = targetDistance.nearestPoint(*pA);
             double dist = pA->distance(pB);
-            bool interior = dist > 0 && targetDistance.isInterior(*pA);
+            bool interior = dist > 0 && targetDistance.isPointInterior(*pA);
             if (interior) {
                 dist = 0;
                 pB = *pA;
@@ -482,6 +551,29 @@ DirectedHausdorffDistance::computeForPoints(
     PointFilter filter(*targetDistance, maxDist, maxDistPtsAB, maxDistanceLimit);
     geom.apply_ro(&filter);
     return maxDistPtsAB;
+}
+
+void
+DirectedHausdorffDistance::addArcs(const std::vector<CircularArc>& arcs, std::priority_queue<DHDSegment>& segQueue) const
+{
+    std::optional<DHDSegment> segMaxDist;
+    //std::optional<DHDSegment> prevSeg;
+
+    // TODO: add prevSeg optimization to avoid repeated distance calculation
+    for (const auto& arc : arcs) {
+        DHDSegment seg = DHDSegment::create(arc, *targetDistance);
+        //prevSeg = seg;
+
+        //-- don't add segment if it can't be further away then current max
+        if (!segMaxDist || seg.getMaxDistanceBound() > segMaxDist->getMaxDistance()) {
+            // Don't add interior segments, since their distance must be zero.
+            addNonInterior(seg, segQueue);
+        }
+
+        if (!segMaxDist || seg.getMaxDistance() > segMaxDist->getMaxDistance()) {
+            segMaxDist = seg;
+        }
+    }
 }
 
 void
@@ -527,12 +619,26 @@ DirectedHausdorffDistance::createSegQueue(const Geometry& geom) const
         {}
 
         void filter_ro(const Geometry* g) override {
-            const LineString* ls = dynamic_cast<const LineString*>(g);
-            if (!ls || ls->isEmpty()) {
+            if (g->isEmpty()) {
                 return;
             }
-            const auto* pts = ls->getCoordinatesRO();
-            dhd.addSegments(*pts, segQueue);
+
+            if (const auto* sc = dynamic_cast<const SimpleCurve*>(g)) {
+                const auto* pts = sc->getCoordinatesRO();
+
+                if (sc->isCurved()) {
+                    const auto* cs = detail::down_cast<const CircularString*>(sc);
+                    dhd.addArcs(cs->getArcs(), segQueue);
+                } else {
+                    dhd.addSegments(*pts, segQueue);
+                }
+            } else if (g->getGeometryTypeId() == geom::GEOS_COMPOUNDCURVE) {
+                const auto* cc = detail::down_cast<const CompoundCurve*>(g);
+
+                for (std::size_t i = 0; i < cc->getNumCurves(); ++i) {
+                    filter_ro(cc->getCurveN(i));
+                }
+            }
         }
 
     private:
@@ -584,6 +690,7 @@ DirectedHausdorffDistance::computeForEdges(
         // have identical or collinear segments
         // (in particular, the case when the inputs are identical).
         if (segMaxBound.getMaxDistance() == 0.0
+            && !segMaxBound.isCurved()
             && targetDistance->isSameOrCollinear(
                 segMaxBound.getEndpoint(0), segMaxBound.getEndpoint(1))) {
             continue;
@@ -634,7 +741,7 @@ DirectedHausdorffDistance::computeForAreaInterior(
     if (!ptA) {
         return std::nullopt;
     }
-    if (targetDistance->isInterior(*ptA)) {
+    if (targetDistance->isPointInterior(*ptA)) {
         return std::nullopt;
     }
     CoordinateXY ptB = targetDistance->nearestFacetPoint(*ptA);
