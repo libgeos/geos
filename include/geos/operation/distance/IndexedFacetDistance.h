@@ -113,7 +113,7 @@ public:
     ///
     /// \param p the point coordinate
     /// \return the distance
-    double distance(const geom::CoordinateXY& p) const;
+    double distancePoint(const geom::CoordinateXY& p) const;
 
 
     /// \brief Computes the distance from the base geometry to a line segment
@@ -121,7 +121,17 @@ public:
     /// \param p0 the first endpoint of the line segment
     /// \param p1 the second endpoint of the line segment
     /// \return the distance
-    double distance(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1) const;
+    double distanceSegment(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1) const;
+
+    /// \brief Computes the distance from the base geometry to a circular arc
+    ///
+    /// \param p0 the first endpoint of the arc
+    /// \param p1 the arc control point
+    /// \param p2 the second endpoint of the arc
+    /// \return the distance
+    double distanceArc(const geom::CoordinateXY &p0,
+                       const geom::CoordinateXY &p1,
+                       const geom::CoordinateXY &p2) const;
 
     CoordinateSequenceLocation nearestLocation(const geom::CoordinateXY& p) const;
 
