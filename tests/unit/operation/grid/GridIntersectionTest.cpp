@@ -850,4 +850,23 @@ void object::test<58>()
     }
 }
 
+template<>
+template<>
+void object::test<60>()
+{
+    set_test_name("getIntersectionFractions: traversal stays in grid when the slope of a segment underflows");
+
+    Envelope e(0, 10, -5, 5);
+    Grid<bounded_extent> ext(e, 1, 5);
+
+    auto g = wkt_reader_.read("POLYGON ((2 -1e-30, 1e300 1e-30, 1e300 1, 5 1, 2 1, 2 -1e-30))");
+
+    auto fracs = GridIntersection::getIntersectionFractions(ext, *g);
+
+    // Part of the polygon inside the grid extent
+    // input manually because g->getFactory()->toGeometry(&e)->intersection(g.get()) gives POLYGON EMPTY
+    auto inside = wkt_reader_.read("POLYGON ((2 0, 10 0, 10 1, 2 1, 2 0))");
+    check_area(*fracs, ext, *inside);
+}
+
 }
