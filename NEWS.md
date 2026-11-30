@@ -1,4 +1,11 @@
 ## Changes in 3.15.1
+202X-XX-XX
+
+- Fixes/Improvemennts:
+  - GeometrySplitter: fix crash on non-simple input with disjoint blade (GH-1625, Dan Baston)
+
+
+## Changes in 3.15.1
 2026-11-23
 
 - Fixes/Improvements:
