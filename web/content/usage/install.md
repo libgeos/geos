@@ -51,6 +51,14 @@ sudo yum search geos
 sudo yum install geos geos-devel
 ```
 
+### openSUSE
+
+GEOS packages are available in the openSUSE OSS repository.
+
+```bash
+sudo zypper install geos geos-devel
+```
+
 ### Homebrew
 
 For MacOS, GEOS can be installed using the [Homebrew](https://brew.sh/) package repository, which downloads source packages and builds them in place using a recipe to ensure all packages integrate with each other nicely.
