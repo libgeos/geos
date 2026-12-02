@@ -49,6 +49,8 @@ class GEOS_DLL InputGeometry {
 private:
 
     // Members
+    std::array<const Geometry*, 2> original;
+    std::array<std::unique_ptr<Geometry>, 2> cleaned;
     std::array<const Geometry*, 2> geom;
     std::unique_ptr<PointOnGeometryLocator> ptLocatorA;
     std::unique_ptr<PointOnGeometryLocator> ptLocatorB;
@@ -64,6 +66,7 @@ public:
     int getDimension(uint8_t index) const;
     uint8_t getCoordinateDimension(uint8_t index) const;
     const Geometry* getGeometry(uint8_t geomIndex) const;
+    const Geometry* getOriginalGeometry(uint8_t geomIndex) const;
     const Envelope* getEnvelope(uint8_t geomIndex) const;
     bool isEmpty(uint8_t geomIndex) const;
     bool isArea(uint8_t geomIndex) const;

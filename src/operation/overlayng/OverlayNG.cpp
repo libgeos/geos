@@ -170,8 +170,9 @@ OverlayNG::getResult()
     std::unique_ptr<Geometry> result;
 
     if (inputGeom.isAllPoints()) {
-        // handle Point-Point inputs
-        result = OverlayPoints::overlay(opCode, ig0, ig1, pm);
+        // The point extractor skips empty members. Keep their dimensional metadata.
+        result = OverlayPoints::overlay(opCode,
+                    inputGeom.getOriginalGeometry(0), inputGeom.getOriginalGeometry(1), pm);
     }
     else if (! inputGeom.isSingle() &&  inputGeom.hasPoints()) {
         // handle Point-nonPoint inputs

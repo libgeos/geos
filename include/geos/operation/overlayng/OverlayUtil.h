@@ -105,6 +105,10 @@ public:
 
     static bool isFloating(const PrecisionModel* pm);
 
+    // Removes empty members that interfere with dimensional overlay dispatch.
+    // Returns nullptr if the input can be used as-is.
+    static std::unique_ptr<Geometry> cloneWithoutEmptyMembers(const Geometry* geom);
+
     /**
     * Computes a clipping envelope for overlay input geometries.
     * The clipping envelope encloses all geometry line segments which

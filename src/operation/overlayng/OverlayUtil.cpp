@@ -19,6 +19,7 @@
 #include <geos/geom/CircularString.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/Envelope.h>
+#include <geos/geom/GeometryCollection.h>
 #include <geos/geom/GeometryFactory.h>
 #include <geos/geom/PrecisionModel.h>
 #include <geos/operation/overlayng/OverlayNG.h>
@@ -39,6 +40,43 @@ OverlayUtil::isFloating(const PrecisionModel* pm)
 {
     if (pm == nullptr) return true;
     return pm->isFloating();
+}
+
+std::unique_ptr<Geometry>
+OverlayUtil::cloneWithoutEmptyMembers(const Geometry* geom)
+{
+    if (!geom || geom->getGeometryTypeId() != GEOS_GEOMETRYCOLLECTION || geom->isEmpty()) {
+        return nullptr;
+    }
+
+    const auto dimension = geom->getDimension();
+    const bool homogeneous = geom->isDimensionStrict(dimension);
+    std::vector<std::unique_ptr<Geometry>> members;
+    bool changed = false;
+    const auto count = geom->getNumGeometries();
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto* member = geom->getGeometryN(i);
+        const bool omit = member->isEmpty()
+            && (!homogeneous || member->getDimension() != dimension);
+        auto cleaned = omit ? nullptr : cloneWithoutEmptyMembers(member);
+        if (!changed && (omit || cleaned)) {
+            changed = true;
+            members.reserve(count);
+            for (std::size_t j = 0; j < i; ++j) {
+                members.push_back(geom->getGeometryN(j)->clone());
+            }
+        }
+        if (changed && !omit) {
+            members.push_back(cleaned ? std::move(cleaned) : member->clone());
+        }
+    }
+
+    if (!changed) {
+        return nullptr;
+    }
+    auto result = geom->getFactory()->createGeometryCollection(std::move(members));
+    result->setSRID(geom->getSRID());
+    return result;
 }
 
 /*private static*/

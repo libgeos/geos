@@ -116,6 +116,9 @@ combineReduced(const Geometry* g0, const Geometry* g1)
 }
 
 bool isHandledByOverlayNG(const Geometry* geom) {
+    // Empty members must not determine which overlay implementation is used.
+    auto clean = OverlayUtil::cloneWithoutEmptyMembers(geom);
+    geom = clean ? clean.get() : geom;
     if (geom->isMixedDimension() && ! geom->isEmpty())
         return false;
     //-- GCs with polygonals must be unioned 

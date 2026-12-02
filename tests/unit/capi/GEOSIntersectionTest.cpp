@@ -195,5 +195,81 @@ void object::test<10>()
     ensure_geometry_equals(result_, geom1_, 1e-8);
 }
 
+// https://github.com/libgeos/geos/issues/1632
+template<>
+template<>
+void object::test<11>()
+{
+    set_test_name("overlay ignores empty members of another dimension");
+
+    struct Operation {
+        decltype(&GEOSIntersection) floating;
+        decltype(&GEOSIntersectionPrec) fixed;
+        const char* expected;
+    };
+    const Operation operations[] = {
+        {GEOSIntersection, GEOSIntersectionPrec, "POINT (0 0)"},
+        {GEOSUnion, GEOSUnionPrec, "LINESTRING (0 0, 2 0)"},
+        {GEOSSymDifference, GEOSSymDifferencePrec, "LINESTRING (0 0, 2 0)"},
+        {GEOSDifference, GEOSDifferencePrec, "POINT EMPTY"},
+    };
+    const char* inputs[] = {
+        "GEOMETRYCOLLECTION (MULTILINESTRING EMPTY, MULTIPOINT ((0 0)))",
+        "GEOMETRYCOLLECTION (POLYGON EMPTY, POINT (0 0))",
+        "GEOMETRYCOLLECTION (GEOMETRYCOLLECTION (MULTIPOLYGON EMPTY, POINT (0 0)), LINESTRING EMPTY)",
+    };
+    const char* line = "LINESTRING (0 0, 2 0)";
+    geom2_ = fromWKT(line);
+    auto verify = [this](GEOSGeometry* actual, const char* expected) {
+        result_ = actual;
+        ensure(result_ != nullptr);
+        ensure_geometry_equals(result_, expected);
+        GEOSGeom_destroy(result_);
+        result_ = nullptr;
+    };
+    for (const auto* input : inputs) {
+        geom1_ = fromWKT(input);
+        for (const auto& operation : operations) {
+            verify(operation.floating(geom1_, geom2_), operation.expected);
+            verify(operation.fixed(geom1_, geom2_, 0.5), operation.expected);
+        }
+        verify(GEOSDifference(geom2_, geom1_), line);
+        verify(GEOSDifferencePrec(geom2_, geom1_, 0.5), line);
+        GEOSGeom_destroy(geom1_);
+        geom1_ = nullptr;
+    }
+}
+
+template<>
+template<>
+void object::test<12>()
+{
+    set_test_name("same-dimension empty collection members preserve Z and M");
+
+    geom2_ = fromWKT("LINESTRING ZM (0 2 5 7, 2 2 5 9)");
+    const char* inputs[] = {
+        "GEOMETRYCOLLECTION (LINESTRING (0 0, 3 0), LINESTRING ZM EMPTY)",
+        "GEOMETRYCOLLECTION (LINESTRING (0 0, 3 0), LINESTRING ZM EMPTY, POINT EMPTY)",
+        "GEOMETRYCOLLECTION (LINESTRING (0 0, 3 0), GEOMETRYCOLLECTION (LINESTRING ZM EMPTY, POINT EMPTY))",
+    };
+
+    auto verify = [this](GEOSGeometry* actual) {
+        result_ = actual;
+        ensure(result_ != nullptr);
+        ensure(GEOSisEmpty(result_) == 1);
+        ensure(GEOSHasZ(result_) == 1);
+        ensure(GEOSHasM(result_) == 1);
+        GEOSGeom_destroy(result_);
+        result_ = nullptr;
+    };
+    for (const auto* input : inputs) {
+        geom1_ = fromWKT(input);
+        verify(GEOSIntersection(geom1_, geom2_));
+        verify(GEOSIntersectionPrec(geom1_, geom2_, 0.5));
+        GEOSGeom_destroy(geom1_);
+        geom1_ = nullptr;
+    }
+}
+
 } // namespace tut
 
