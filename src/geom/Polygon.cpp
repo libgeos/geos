@@ -167,7 +167,7 @@ Polygon::normalize(LinearRing* ring, bool clockwise)
     coords.add(*ringCoords, 0, ringCoords->size() - 2);
 
     coords.scroll(minCoordinateIndex);
-    coords.closeRing();
+    coords.closeRing(true);
 
     if(switchOrientation) {
         coords.reverse();

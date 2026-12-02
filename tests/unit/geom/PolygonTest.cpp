@@ -784,4 +784,48 @@ void object::test<50>()
     ensure_equals_exact_geometry_xyzm(curved.get(), expected.get(), 1e-2);
 }
 
+// https://github.com/libgeos/geos/issues/1628
+template<>
+template<>
+void object::test<51>()
+{
+    set_test_name("normalize keeps repeated coordinates in shell and holes");
+
+    auto polygon = reader_.read<Polygon>("POLYGON ("
+        "(0 0, 10 0, 10 10, 0 10, 0 0, 0 0),"
+        "(2 2, 2 4, 4 4, 4 2, 2 2, 2 2),"
+        "(6 6, 8 6, 8 6, 8 8, 6 8, 6 6))");
+    auto rotated = reader_.read<Polygon>("POLYGON ("
+        "(10 0, 10 10, 0 10, 0 0, 0 0, 10 0),"
+        "(8 8, 6 8, 6 6, 8 6, 8 6, 8 8),"
+        "(4 4, 4 2, 2 2, 2 2, 2 4, 4 4))");
+
+    ensure(polygon->isValid());
+    ensure(rotated->isValid());
+    polygon->normalize();
+    rotated->normalize();
+
+    for (const auto* result : {polygon.get(), rotated.get()}) {
+        ensure_equals(result->getExteriorRing()->getNumPoints(), 6u);
+        ensure_equals(result->getInteriorRingN(0)->getNumPoints(), 6u);
+        ensure_equals(result->getInteriorRingN(1)->getNumPoints(), 6u);
+    }
+    ensure(polygon->equals(rotated.get()));
+}
+
+template<>
+template<>
+void object::test<52>()
+{
+    set_test_name("normalize keeps Z and M at repeated XY coordinates");
+
+    auto polygon = reader_.read<Polygon>(
+        "POLYGON ZM ((0 0 11 101, 1 0 12 102, 1 1 13 103, 0 1 14 104, 0 0 10 100, 0 0 11 101))");
+    auto expected = reader_.read<Polygon>(
+        "POLYGON ZM ((0 0 11 101, 0 0 10 100, 0 1 14 104, 1 1 13 103, 1 0 12 102, 0 0 11 101))");
+
+    polygon->normalize();
+    ensure(polygon->equalsIdentical(expected.get()));
+}
+
 } // namespace tut
