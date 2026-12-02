@@ -35,6 +35,7 @@
 #include <geos/geom/Location.h>
 #include <geos/geom/Triangle.h>
 #include <geos/geom/Position.h>
+#include <geos/geom/PrecisionModel.h>
 #include <geos/geomgraph/Label.h>
 #include <geos/noding/NodedSegmentString.h>
 #include <geos/util.h>
@@ -377,10 +378,16 @@ BufferCurveSetBuilder::addRingSide(const CoordinateSequence* coord,
          * an unwanted artifact in the result, so skip it.
          */
         if (isRingCurveInverted(coord, offsetDistance, curve)) {
-            for(auto& line: lineList ) {
-                line.reset();
-            }
-            return;
+            if (curveBuilder.getPrecisionModel().getType() == geom::PrecisionModel::FLOATING)
+                return;
+
+            // Rounding can move every point closer to the input than the
+            // buffer distance. Check the unrounded curve before discarding it.
+            const geom::PrecisionModel floating;
+            OffsetCurveBuilder unroundedBuilder(&floating, curveBuilder.getBufferParameters());
+            auto unrounded = unroundedBuilder.getRingCurve(coord, side, offsetDistance);
+            if (!unrounded || isRingCurveInverted(coord, offsetDistance, unrounded.get()))
+                return;
         }
     }
     addCurves(lineList, leftLoc, rightLoc);
