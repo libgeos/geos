@@ -35,13 +35,9 @@ function(configure_install_geos_config)
     ${CMAKE_CURRENT_BINARY_DIR}/geos-config
     @ONLY NEWLINE_STYLE UNIX)
 
-  install(FILES
+  install(PROGRAMS
     ${CMAKE_CURRENT_BINARY_DIR}/geos-config
-    DESTINATION ${CMAKE_INSTALL_BINDIR}
-    PERMISSIONS
-      OWNER_READ OWNER_EXECUTE
-      GROUP_READ GROUP_EXECUTE
-      WORLD_READ WORLD_EXECUTE)
+    DESTINATION ${CMAKE_INSTALL_BINDIR})
 endfunction()
 
 #
