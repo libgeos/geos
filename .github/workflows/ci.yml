@@ -305,21 +305,21 @@ jobs:
     - name: 'Setup'
       uses: msys2/setup-msys2@v2
       with:
-        msystem: MINGW64
+        msystem: UCRT64
         update: true
         install:  >-
           make
-          mingw-w64-x86_64-ccache
-          mingw-w64-x86_64-cmake
-          mingw-w64-x86_64-gcc
+          mingw-w64-ucrt-x86_64-ccache
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-gcc
 
     - name: Retrieve build cache
       uses: actions/cache/restore@v6.1.0
       id: restore-cache
       with:
         path: .ccache
-        key: windows-mingw-${{ matrix.build_type}}-${{ matrix.library_type}}-${{ github.ref_name }}-${{ github.run_id }}
-        restore-keys: windows-mingw-${{ matrix.build_type}}-${{ matrix.library_type}}
+        key: windows-mingw-w64-ucrt-x86_64-${{ matrix.build_type}}-${{ matrix.library_type}}-${{ github.ref_name }}-${{ github.run_id }}
+        restore-keys: windows-mingw-w64-ucrt-x86_64-${{ matrix.build_type}}-${{ matrix.library_type}}
 
     - name: 'Build'
       env:
