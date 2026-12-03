@@ -1,14 +1,21 @@
 ## Changes in 3.16.0
 2027-xx-xx
 
+- New things:
+  - Add DirectedHausdorffDistance and C API GEOSDirectedHausdorffDistance /
+    GEOSSymmetricHausdorffDistance (Martin Davis, Jeroen Bloemscheer, Dan Baston)
+
 - Fixes/Improvements:
   - Curve overlay robustness improvements (GH-1513, Dan Baston)
   - GeometrySplitter: Allow splitting a MultiSurface (GH-1520, Dan Baston)
   - GEOSGridIntersectionFractions: Set cells outside geometry bounding box to zero (GH-1532, Dan Baston)
+  - GEOSisSimpleDetail returns locations with input SRID (Sandro Santilli)
+  - CircularString: clear cached arcs when coordinates change (Alejandro Pacheco)
 
 - New things:
   - Expose code revision: GEOS_REVISION, GEOSrevision, geos-config --revision
     (GH-1446 Sandro Santilli)
+  - GEOSisSimpleWithParams (GH-1543 Sandro Santilli)
 
 ## Changes in 3.15.0
 2026-09-01

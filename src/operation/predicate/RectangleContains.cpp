@@ -24,6 +24,7 @@
 #include <geos/geom/LineString.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/CoordinateSequence.h>
+#include <geos/util.h>
 
 using namespace geos::geom;
 
@@ -34,6 +35,8 @@ namespace predicate { // geos.operation.predicate
 bool
 RectangleContains::contains(const Geometry& geom)
 {
+    util::ensureNoCurvedTypes(geom);
+
     if(! rectEnv.contains(geom.getEnvelopeInternal())) {
         return false;
     }
@@ -63,7 +66,7 @@ RectangleContains::isContainedInBoundary(const Geometry& geom)
 
     for(std::size_t i = 0, n = geom.getNumGeometries(); i < n; ++i) {
         const Geometry& comp = *(geom.getGeometryN(i));
-        if(!isContainedInBoundary(comp)) {
+        if(!comp.isEmpty() && !isContainedInBoundary(comp)) {
             return false;
         }
     }

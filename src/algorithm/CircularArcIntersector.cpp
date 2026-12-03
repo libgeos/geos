@@ -142,21 +142,21 @@ CircularArcIntersector::intersects(const CircularArc& arc, const CoordinateSeque
         return;
     }
 
-    // Check for exact endpoint-endpoint or endpoint-control point intersections
-    // If found, replace the computed intersection points with an exact endpoint
+    // Check if an endpoint or control point of the arc is exactly on the line.
+    // If found, replace the computed intersection point with the exact control point.
     const CoordinateXY& ap0 = arc.p0<CoordinateXY>();
     const CoordinateXY& ap1 = arc.p1<CoordinateXY>();
     const CoordinateXY& ap2 = arc.p2<CoordinateXY>();
     const CoordinateXY& bp0 = seq.getAt<CoordinateXY>(segPos0);
     const CoordinateXY& bp1 = seq.getAt<CoordinateXY>(segPos1);
 
-    if (ap0 == bp0 || ap0 == bp1) {
+    if (Orientation::index(bp0, bp1, ap0) == Orientation::COLLINEAR) {
         closestPoint(isect0, isect1, nPointsIntersectingLine, ap0) = ap0;
     }
-    if (ap1 == bp0 || ap1 == bp1) {
+    if (Orientation::index(bp0, bp1, ap1) == Orientation::COLLINEAR) {
         closestPoint(isect0, isect1, nPointsIntersectingLine, ap1) = ap1;
     }
-    if (ap2 == bp0 || ap2 == bp1) {
+    if (Orientation::index(bp0, bp1, ap2) == Orientation::COLLINEAR) {
         closestPoint(isect0, isect1, nPointsIntersectingLine, ap2) = ap2;
     }
 
@@ -180,6 +180,30 @@ CircularArcIntersector::intersects(const CircularArc& arc, const CoordinateSeque
     default:
         result = NO_INTERSECTION;
     }
+}
+
+static std::vector<CoordinateXY>
+getCommonPoints(const CircularArc& arc1, const CircularArc& arc2)
+{
+    std::vector<CoordinateXY> ret;
+    const CoordinateXY& ap0 = arc1.p0();
+    const CoordinateXY& ap1 = arc1.p1();
+    const CoordinateXY& ap2 = arc1.p2();
+    const CoordinateXY& bp0 = arc2.p0();
+    const CoordinateXY& bp1 = arc2.p1();
+    const CoordinateXY& bp2 = arc2.p2();
+
+    if (ap0 == bp0 || ap0 == bp1 || ap0 == bp2) {
+        ret.push_back(ap0);
+    }
+    if (ap1 == bp0 || ap1 == bp1 || ap1 == bp2) {
+        ret.push_back(ap1);
+    }
+    if (ap2 == bp0 || ap2 == bp1 || ap2 == bp2) {
+        ret.push_back(ap2);
+    }
+
+    return ret;
 }
 
 void
@@ -217,28 +241,32 @@ CircularArcIntersector::intersects(const CircularArc& arc1, const CircularArc& a
 
     const auto d = c1.distance(c2);
 
-    if (d > r1 + r2) {
-        // Circles are disjoint
-        result = NO_INTERSECTION;
-        return;
-    }
+    auto commonPoints = getCommonPoints(arc1, arc2);
 
-    if (d < std::abs(r1-r2)) {
-        // One circle contained within the other; arcs cannot intersect
-        result = NO_INTERSECTION;
-        return;
-    }
+    if (commonPoints.empty()) {
+        if (d > r1 + r2) {
+            // Circles are disjoint
+            result = NO_INTERSECTION;
+            return;
+        }
 
-    // a: the distance from c1 to the "radical line", which connects the two intersection points
-    // Expression rewritten by Herbie, https://herbie.uwplse.org/demo/
-    // const double a = (d*d + r1*r1 - r2*r2) / (2*d);
-    const double a = std::fma(r1-r2, (r1 + r2) / (d+d), d*0.5);
+        if (d < std::abs(r1-r2)) {
+            // One circle contained within the other; arcs cannot intersect
+            result = NO_INTERSECTION;
+            return;
+        }
+    }
 
     // TODO because the circle center calculation is inexact we need some kind of tolerance here.
     // Take a PrecisionModel like LineIntersector?
-    if (a == 0 || (d == 0 && r1 == r2)) {
+    if (d == 0 && r1 == r2) {
         computeCocircularIntersection(arc1, arc2);
     } else {
+        // a: the distance from c1 to the "radical line", which connects the two intersection points
+        // Expression rewritten by Herbie, https://herbie.uwplse.org/demo/
+        // const double a = (d*d + r1*r1 - r2*r2) / (2*d);
+        const double a = std::fma(r1-r2, (r1 + r2) / (d+d), d*0.5);
+
         // Compute interior intersection points.
         const double dx = c2.x-c1.x;
         const double dy = c2.y-c1.y;
@@ -253,22 +281,8 @@ CircularArcIntersector::intersects(const CircularArc& arc1, const CircularArc& a
         CoordinateXY isect0{p.x + h* dy/d, p.y - h* dx/d };
         CoordinateXY isect1{p.x - h* dy/d, p.y + h* dx/d };
 
-        // Check to see if computed intersection points are inexact versions of an endpoint intersection
-        const CoordinateXY& ap0 = arc1.p0();
-        const CoordinateXY& ap1 = arc1.p1();
-        const CoordinateXY& ap2 = arc1.p2();
-        const CoordinateXY& bp0 = arc2.p0();
-        const CoordinateXY& bp1 = arc2.p1();
-        const CoordinateXY& bp2 = arc2.p2();
-
-        if (ap0 == bp0 || ap0 == bp1 || ap0 == bp2) {
-            closestPoint(isect0, isect1, 2, ap0) = ap0;
-        }
-        if (ap1 == bp0 || ap1 == bp1 || ap1 == bp2) {
-            closestPoint(isect0, isect1, 2, ap1) = ap1;
-        }
-        if (ap2 == bp0 || ap2 == bp1 || ap2 == bp2) {
-            closestPoint(isect0, isect1, 2, ap2) = ap2;
+        for (const auto& pt : commonPoints) {
+            closestPoint(isect0, isect1, 2 , pt) = pt;
         }
 
         if (arc1.containsPointOnCircle(isect0) && arc2.containsPointOnCircle(isect0)) {

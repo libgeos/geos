@@ -160,6 +160,12 @@ GeometrySplitter::splitAtPoints(const Geometry& geom, const Geometry& splitPoint
     std::vector<const Point*> points;
     PointExtracter::getPoints(splitPoints, points);
 
+    if (points.empty()) {
+        std::vector<std::unique_ptr<Geometry>> geoms;
+        geoms.push_back(geom.clone());
+        return geom.getFactory()->createGeometryCollection(std::move(geoms));
+    }
+
     std::unique_ptr<Geometry> result;
 
     for (const auto& point : points) {
@@ -346,7 +352,7 @@ GeometrySplitter::splitPolygonalWithEdge(const Geometry &geom, const Geometry &e
 
     auto surfaces = polygonizer.getSurfaces();
 
-    const bool usePrepared = !geom.hasCurvedComponents() && !edge.hasCurvedComponents();
+    const bool usePrepared = !geom.hasCurvedTypes() && !edge.hasCurvedTypes();
     std::vector<std::unique_ptr<Geometry>> keep;
 
     if (usePrepared) {

@@ -220,7 +220,15 @@ typedef struct GEOSCurveToLineParams_t GEOSCurveToLineParams;
 */
 typedef struct GEOSLineToCurveParams_t GEOSLineToCurveParams;
 
-#endif
+/**
+* Parameter object for simplicity check.
+* \see GEOSisSimpleParams_create()
+* \see GEOSisSimpleParams_destroy()
+*/
+typedef struct GEOSisSimpleParams_t GEOSisSimpleParams;
+
+#endif /* ndef GEOSGeometry */
+
 
 /** \cond */
 
@@ -1678,6 +1686,36 @@ extern char GEOS_DLL GEOSisSimple_r(
     GEOSContextHandle_t handle,
     const GEOSGeometry* g);
 
+/** \see GEOSisSimpleParams_create */
+extern GEOSisSimpleParams GEOS_DLL *
+GEOSisSimpleParams_create_r(
+    GEOSContextHandle_t handle);
+
+/** \see GEOSisSimpleParams_destroy */
+extern void GEOS_DLL
+GEOSisSimpleParams_destroy_r(
+    GEOSContextHandle_t handle,
+    GEOSisSimpleParams* params);
+
+/** \see GEOSisSimpleParams_setFindAllLocations */
+extern void GEOS_DLL GEOSisSimpleParams_setFindAllLocations_r(
+    GEOSContextHandle_t handle,
+    GEOSisSimpleParams* params,
+    int findAllLocations);
+
+/** \see GEOSisSimpleParams_setBoundaryNodeRule */
+extern void GEOS_DLL GEOSisSimpleParams_setBoundaryNodeRule_r(
+    GEOSContextHandle_t handle,
+    GEOSisSimpleParams* params,
+    int bnr);
+
+/** \see GEOSisSimpleWithParams */
+extern char GEOS_DLL GEOSisSimpleWithParams_r(
+    GEOSContextHandle_t handle,
+    const GEOSGeometry* g,
+    const GEOSisSimpleParams* params,
+    GEOSGeometry** location);
+
 /** \see GEOSisRing */
 extern char GEOS_DLL GEOSisRing_r(
     GEOSContextHandle_t handle,
@@ -2145,6 +2183,36 @@ extern int GEOS_DLL GEOSHausdorffDistanceDensifyWithPoints_r(
     double densifyFrac, double* dist,
     double *p1x, double *p1y,
     double *p2x, double *p2y);
+
+/** \see GEOSDirectedHausdorffDistance */
+extern int GEOS_DLL GEOSDirectedHausdorffDistance_r(
+    GEOSContextHandle_t handle,
+    const GEOSGeometry *g1,
+    const GEOSGeometry *g2,
+    double *dist);
+
+/** \see GEOSDirectedHausdorffDistanceWithPoints */
+extern int GEOS_DLL GEOSDirectedHausdorffDistanceWithPoints_r(
+    GEOSContextHandle_t handle,
+    const GEOSGeometry *g1,
+    const GEOSGeometry *g2,
+    double *dist,
+    double *p1x, double *p1y,
+    double *p2x, double *p2y);
+
+/** \see GEOSDirectedHausdorffDistanceWithin */
+extern int GEOS_DLL GEOSDirectedHausdorffDistanceWithin_r(
+    GEOSContextHandle_t handle,
+    const GEOSGeometry *g1,
+    const GEOSGeometry *g2,
+    double maxDistance);
+
+/** \see GEOSSymmetricHausdorffDistance */
+extern int GEOS_DLL GEOSSymmetricHausdorffDistance_r(
+    GEOSContextHandle_t handle,
+    const GEOSGeometry *g1,
+    const GEOSGeometry *g2,
+    double *dist);
 
 /** \see GEOSFrechetDistance */
 extern int GEOS_DLL GEOSFrechetDistance_r(
@@ -3670,7 +3738,8 @@ extern char GEOS_DLL GEOSisSimple(const GEOSGeometry* g);
 *
 * \param g The geometry to test
 * \param findAllLocations Whether to return all self-intersection locations, or just one
-* \param locations A pointer in which the location GEOSGeometry will be placed
+* \param locations A pointer in which the location GEOSGeometry will be placed, if any.
+*                  Pass null if you don't want locations.
 * \return 1 when simple, 0 when non-simple, 2 on exception
 *
 * \since 3.14
@@ -3678,6 +3747,71 @@ extern char GEOS_DLL GEOSisSimple(const GEOSGeometry* g);
 extern char GEOS_DLL GEOSisSimpleDetail(
     const GEOSGeometry* g,
     int findAllLocations,
+    GEOSGeometry** locations);
+
+/**
+* Create a GEOSisSimpleParams to hold the desired parameters
+* to control the algorithm and behavior of the simplicity check process.
+* \return a parameter object configured to find all intersections
+*                            and use Mod2 boundary node rule
+* \see GEOSisSimpleWithParams
+*
+* \since 3.16
+*/
+extern GEOSisSimpleParams GEOS_DLL *GEOSisSimpleParams_create(void);
+
+/**
+* Destroy a GEOSisSimpleParams.
+* \param params the object to destroy
+* \see GEOSisSimpleWithParams
+*
+* \since 3.16
+*/
+extern void GEOS_DLL GEOSisSimpleParams_destroy(GEOSisSimpleParams* params);
+
+/**
+* Set whether to return all self-intersection locations or just one
+* \param params the object to modify
+* \param findAllLocations Whether to return all self-intersection locations, or just one
+* \see GEOSisSimpleWithParams
+*
+* \since 3.16
+*/
+extern void GEOS_DLL GEOSisSimpleParams_setFindAllLocations(
+    GEOSisSimpleParams* params,
+    int findAllLocations);
+
+/**
+* Set BoundaryNodeRule to use with the simplicity check
+* \param params the object to modify
+* \param bnr A member of the \ref GEOSRelateBoundaryNodeRules enum
+* \see GEOSisSimpleWithParams
+*
+* \since 3.16
+*/
+extern void GEOS_DLL GEOSisSimpleParams_setBoundaryNodeRule(
+    GEOSisSimpleParams* params,
+    int bnr);
+
+/**
+* In one step, calculate and return whether a geometry is simple
+* and one more more points at which the geometry self-intersects
+* at interior points.
+* Caller has the responsibility to destroy 'location' with
+* GEOSGeom_destroy()
+*
+* @INPUT_CURVES_CONVERTED_TO_LINES@
+*
+* \param g The geometry to test
+* \param params various parameters for the operation
+* \param locations A pointer in which the location GEOSGeometry will be placed
+* \return 1 when simple, 0 when non-simple, 2 on exception
+*
+* \since 3.16
+*/
+extern char GEOS_DLL GEOSisSimpleWithParams(
+    const GEOSGeometry* g,
+    const GEOSisSimpleParams* params,
     GEOSGeometry** locations);
 
 /**
@@ -4118,6 +4252,92 @@ extern int GEOS_DLL GEOSHausdorffDistanceDensifyWithPoints(
     double *dist,
     double* p1x, double* p1y,
     double* p2x, double* p2y);
+
+/**
+* Calculate the directed Hausdorff distance from g1 to g2,
+* the largest distance from any point of g1 to g2.
+* Empty inputs write NaN.
+*
+* Approximated using a tolerance of the query envelope diameter / 1e4.
+*
+* @INPUT_CURVES_CONVERTED_TO_LINES@
+*
+* \param[in] g1 Query geometry
+* \param[in] g2 Target geometry
+* \param[out] dist Pointer to be filled in with distance result
+* \return 1 on success, 0 on exception.
+* \since 3.16
+*/
+extern int GEOS_DLL GEOSDirectedHausdorffDistance(
+    const GEOSGeometry *g1,
+    const GEOSGeometry *g2,
+    double *dist);
+
+/**
+* Calculate the directed Hausdorff distance from g1 to g2,
+* the largest distance from any point of g1 to g2,
+* and the coordinates of a point pair that realizes the distance
+* (a point of g1 and the nearest point of g2).
+* Empty inputs write NaN.
+*
+* Approximated using a tolerance of the query envelope diameter / 1e4.
+*
+* @INPUT_CURVES_CONVERTED_TO_LINES@
+*
+* \param[in] g1 Query geometry
+* \param[in] g2 Target geometry
+* \param[out] dist Pointer to be filled in with distance result
+* \param[out] p1x X coordinate of point on g1
+* \param[out] p1y Y coordinate of point on g1
+* \param[out] p2x X coordinate of point on g2
+* \param[out] p2y Y coordinate of point on g2
+* \return 1 on success, 0 on exception.
+* \since 3.16
+*/
+extern int GEOS_DLL GEOSDirectedHausdorffDistanceWithPoints(
+    const GEOSGeometry *g1,
+    const GEOSGeometry *g2,
+    double *dist,
+    double *p1x, double *p1y,
+    double *p2x, double *p2y);
+
+/**
+* Test whether every point of g1 lies within maxDistance of g2.
+* Empty inputs return 0.
+* Uses the same automatic approximation tolerance as GEOSDirectedHausdorffDistance.
+*
+* @INPUT_CURVES_CONVERTED_TO_LINES@
+*
+* \param[in] g1 Query geometry
+* \param[in] g2 Target geometry
+* \param[in] maxDistance the distance limit
+* \return 1 if fully within, 0 if not, 2 on exception.
+* \since 3.16
+*/
+extern int GEOS_DLL GEOSDirectedHausdorffDistanceWithin(
+    const GEOSGeometry *g1,
+    const GEOSGeometry *g2,
+    double maxDistance);
+
+/**
+* Calculate the Hausdorff distance between g1 and g2,
+* the larger of the two directed Hausdorff distances.
+* Empty inputs write NaN.
+*
+* Approximated using a tolerance of the query envelope diameter / 1e4.
+*
+* @INPUT_CURVES_CONVERTED_TO_LINES@
+*
+* \param[in] g1 Input geometry
+* \param[in] g2 Input geometry
+* \param[out] dist Pointer to be filled in with distance result
+* \return 1 on success, 0 on exception.
+* \since 3.16
+*/
+extern int GEOS_DLL GEOSSymmetricHausdorffDistance(
+    const GEOSGeometry *g1,
+    const GEOSGeometry *g2,
+    double *dist);
 
 /**
 * Calculate the

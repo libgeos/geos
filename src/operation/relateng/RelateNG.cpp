@@ -322,8 +322,8 @@ RelateNG::evaluate(const Geometry* b, TopologyPredicate& predicate)
         return false;
     }
 
-    geos::util::ensureNoCurvedComponents(geomA.getGeometry());
-    geos::util::ensureNoCurvedComponents(b);
+    geos::util::ensureNoCurvedTypes(geomA.getGeometry());
+    geos::util::ensureNoCurvedTypes(b);
     
     RelateGeometry geomB(b, boundaryNodeRule);
 
@@ -603,7 +603,12 @@ RelateNG::computeAreaVertex(RelateGeometry& geom, bool isA, RelateGeometry& geom
                 return true;
             }
             for (std::size_t j = 0; j < poly->getNumInteriorRing(); j++) {
-                hasExteriorIntersection |= computeAreaVertex(geom, isA, poly->getInteriorRingN(j), geomTarget, topoComputer);
+                const LinearRing* hole = poly->getInteriorRingN(j);
+                if (hole->isEmpty()) {
+                    continue;
+                }
+
+                hasExteriorIntersection |= computeAreaVertex(geom, isA, hole, geomTarget, topoComputer);
                 if (topoComputer.isResultKnown()) {
                     return true;
                 }
