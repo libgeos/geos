@@ -755,9 +755,6 @@ extern "C" {
     GEOS_init_r()
     {
         GEOSContextHandleInternal_t* handle = new GEOSContextHandleInternal_t();
-
-        geos::util::Interrupt::cancel();
-
         return static_cast<GEOSContextHandle_t>(handle);
     }
 

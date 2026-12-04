@@ -5,7 +5,9 @@
 #include <geos_c.h>
 #include <geos/util/Interrupt.h>
 // std
+#include <atomic>
 #include <thread>
+#include <vector>
 
 #include "capi_test_utils.h"
 
@@ -39,6 +41,33 @@ struct test_capiinterrupt_data : public capitest::utility {
     interruptAfterMaxCalls(void* data)
     {
         return ++*static_cast<int*>(data) >= maxcalls;
+    }
+
+    // Buffer a line over and over until `stop` is set, at least once.
+    // Every buffer call reads the global interrupt state through
+    // GEOS_CHECK_FOR_INTERRUPTS(). Interrupted calls are counted in
+    // `interrupted`.
+    static void
+    bufferUntilStopped(GEOSContextHandle_t handle,
+                       const std::atomic<bool>& stop,
+                       std::atomic<int>& interrupted)
+    {
+        GEOSWKTReader* reader = GEOSWKTReader_create_r(handle);
+        GEOSGeometry* line = GEOSWKTReader_read_r(handle, reader, "LINESTRING (0 0, 10 10, 20 0, 30 10)");
+        ensure("GEOSWKTReader_read_r failed", nullptr != line);
+
+        do {
+            GEOSGeometry* result = GEOSBuffer_r(handle, line, 1, 8);
+            if (result == nullptr) {
+                ++interrupted;
+            }
+            else {
+                GEOSGeom_destroy_r(handle, result);
+            }
+        } while (!stop);
+
+        GEOSGeom_destroy_r(handle, line);
+        GEOSWKTReader_destroy_r(handle, reader);
     }
 
 };
@@ -254,6 +283,83 @@ void object::test<6>
 
     finishGEOS_r(h1);
     finishGEOS_r(h2);
+}
+
+// GEOS_init_r can be called from several threads while other threads run
+// interruptible operations (GH-1311). It must not write the global interrupt
+// state: concurrent writes race with each other and with the reads in
+// running operations. Only a ThreadSanitizer build (-fsanitize=thread)
+// reliably reports these data races.
+template<>
+template<>
+void object::test<7>
+()
+{
+    std::atomic<bool> stop{false};
+    std::atomic<int> interrupted{0};
+
+    std::vector<std::thread> workers;
+    for (int i = 0; i < 4; i++) {
+        workers.emplace_back([&]() {
+            GEOSContextHandle_t handle = initGEOS_r(notice, notice);
+            bufferUntilStopped(handle, stop, interrupted);
+            finishGEOS_r(handle);
+        });
+    }
+
+    std::vector<std::thread> initializers;
+    for (int i = 0; i < 4; i++) {
+        initializers.emplace_back([]() {
+            for (int j = 0; j < 100; j++) {
+                GEOSContextHandle_t handle = GEOS_init_r();
+                GEOS_finish_r(handle);
+            }
+        });
+    }
+
+    for (auto& t : initializers) {
+        t.join();
+    }
+    stop = true;
+    for (auto& t : workers) {
+        t.join();
+    }
+
+    // No interrupt was requested, so no operation may be interrupted.
+    ensure_equals(interrupted.load(), 0);
+}
+
+// Creating a context does not cancel a pending interrupt request
+// (GH-1311).
+template<>
+template<>
+void object::test<8>
+()
+{
+    GEOSContextHandle_t h1 = initGEOS_r(notice, notice);
+
+    GEOSWKTReader* reader = GEOSWKTReader_create_r(h1);
+    GEOSGeometry* geom1 = GEOSWKTReader_read_r(h1, reader, "LINESTRING (0 0, 1 0)");
+    ensure("GEOSWKTReader_read_r failed", nullptr != geom1);
+
+    GEOS_interruptRequest();
+
+    GEOSContextHandle_t h2 = GEOS_init_r();
+
+    GEOSGeometry* geom2 = GEOSBuffer_r(h1, geom1, 1, 8);
+
+    // Clean up before checking, so a failure does not leave a request
+    // pending for later tests.
+    GEOS_interruptCancel();
+    if (geom2) {
+        GEOSGeom_destroy_r(h1, geom2);
+    }
+    GEOS_finish_r(h2);
+    GEOSGeom_destroy_r(h1, geom1);
+    GEOSWKTReader_destroy_r(h1, reader);
+    finishGEOS_r(h1);
+
+    ensure("GEOSBuffer_r wasn't interrupted", nullptr == geom2);
 }
 
 
