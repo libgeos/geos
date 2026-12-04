@@ -11,6 +11,7 @@
   - GEOSGridIntersectionFractions: Set cells outside geometry bounding box to zero (GH-1532, Dan Baston)
   - GEOSisSimpleDetail returns locations with input SRID (Sandro Santilli)
   - CircularString: clear cached arcs when coordinates change (Alejandro Pacheco)
+  - GEOS_init_r no longer cancels a pending interrupt request, fixing a data race when contexts are created concurrently with other GEOS calls (GH-1311, Tarik Džaka)
 
 - New things:
   - Expose code revision: GEOS_REVISION, GEOSrevision, geos-config --revision
