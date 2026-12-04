@@ -442,6 +442,9 @@ extern GEOSContextInterruptCallback GEOS_DLL *GEOSContext_setInterruptCallback_r
 * Request safe interruption of operations. The next thread to check for an
 * interrupt will be interrupted. To request interruption of a specific thread,
 * instead call GEOS_interruptThread() from a callback executed by that thread.
+* A request stays pending until an operation is interrupted by it, or until
+* GEOS_interruptCancel() or initGEOS() is called. GEOS_init_r() does not
+* clear it.
 * \since 3.4
 */
 extern void GEOS_DLL GEOS_interruptRequest(void);
