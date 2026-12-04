@@ -30,6 +30,8 @@
 #include <geos/geom/MultiPolygon.h>
 #include <geos/geom/GeometryCollection.h>
 #include <geos/geom/Geometry.h>
+#include <geos/geom/CoordinateSequence.h>
+#include <geos/geom/LineString.h>
 #include <geos/geom/Location.h>
 #include <geos/geom/GeometryFactory.h>
 #include <geos/geom/util/GeometryCombiner.h>
@@ -70,9 +72,28 @@ UnaryUnionOp::extract(const geom::Geometry& geom)
         geomFact = geom.getFactory();
     }
 
+    const auto firstNewLine = static_cast<std::ptrdiff_t>(lines.size());
+
     GeometryExtracter::extract<geom::Surface>(geom, polygons);
     GeometryExtracter::extract<geom::Curve>(geom, lines);
     GeometryExtracter::extract<geom::Point>(geom, points);
+
+    // A zero-length LineString has the point-set of its coordinate.
+    // OverlayNG drops it as a collapsed edge, so union it as a Point.
+    auto kept = lines.begin() + firstNewLine;
+    for (auto it = kept; it != lines.end(); ++it) {
+        const auto* line = dynamic_cast<const geom::LineString*>(*it);
+        if (line && !line->isEmpty() && line->getLength() == 0) {
+            geom::CoordinateXYZM coord;
+            line->getCoordinatesRO()->getAt(0, coord);
+            collapsedLines.emplace_back(geomFact->createPoint(coord));
+            points.push_back(collapsedLines.back().get());
+        }
+        else {
+            *kept++ = *it;
+        }
+    }
+    lines.erase(kept, lines.end());
 }
 
 /*public*/

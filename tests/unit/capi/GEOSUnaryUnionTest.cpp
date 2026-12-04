@@ -348,6 +348,25 @@ void object::test<18>()
     ensure_geometry_equals(result_, expected_, 1e-8);
 }
 
+template<>
+template<>
+void object::test<19>()
+{
+    set_test_name("zero-length line is kept as a point with its Z and M");
+
+    input_ = fromWKT("LINESTRING ZM (10 10 7 9, 10 10 7 9)");
+
+    result_ = GEOSUnaryUnion(input_);
+    ensure(result_);
+    ensure_equals(GEOSGeomTypeId(result_), GEOS_POINT);
+
+    double z, m;
+    ensure_equals(GEOSGeomGetZ(result_, &z), 1);
+    ensure_equals(GEOSGeomGetM(result_, &m), 1);
+    ensure_equals(z, 7.0);
+    ensure_equals(m, 9.0);
+}
+
 } // namespace tut
 
 

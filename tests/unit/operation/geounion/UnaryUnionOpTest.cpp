@@ -220,5 +220,29 @@ void object::test<8>() {
     doTest(geoms, "GEOMETRYCOLLECTION (POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0)), POINT M (12 13 14))");
 }
 
+// Zero-length line is kept as a point (GH-1224)
+template<>
+template<>
+void object::test<9>()
+{
+    static char const* const geoms[] = {
+        "GEOMETRYCOLLECTION (LINESTRING (10 10, 10 10), POINT (1 1))",
+        nullptr
+    };
+    doTest(geoms, "MULTIPOINT ((1 1), (10 10))");
+}
+
+// Zero-length line on another line is absorbed
+template<>
+template<>
+void object::test<10>()
+{
+    static char const* const geoms[] = {
+        "MULTILINESTRING ((0 0, 0 0), (0 0, 2 0))",
+        nullptr
+    };
+    doTest(geoms, "LINESTRING (0 0, 2 0)");
+}
+
 } // namespace tut
 
