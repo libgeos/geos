@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.22.1)
 project(CPP_APP LANGUAGES CXX)
 
 find_package(GEOS REQUIRED CONFIG)
