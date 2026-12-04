@@ -7,11 +7,16 @@
 :: Second optional argument is either 'shared' (default) or 'static'
 :: Additionally, several environment variable are required
 ::  - CMAKE_GENERATOR - (e.g.) Ninja
+::  - CMAKE_BUILD_TYPE - (e.g.) Release
 ::  - VCPKG_ROOT - (e.g.) C:\Tools\vcpkg
 ::  - platform - (e.g.) x64
 
 If not defined CMAKE_GENERATOR (
   Echo CMAKE_GENERATOR must be set 1>&2
+  Exit /B 1
+)
+If not defined CMAKE_BUILD_TYPE (
+  Echo CMAKE_BUILD_TYPE must be set 1>&2
   Exit /B 1
 )
 If not defined VCPKG_ROOT (
@@ -52,13 +57,13 @@ Cd c_app
 If exist build Rd /s /q build || Exit /B 1
 
 cmake ^
-  -D CMAKE_BUILD_TYPE=Release ^
+  -D CMAKE_BUILD_TYPE=%CMAKE_BUILD_TYPE% ^
   -D CMAKE_COMPILE_WARNING_AS_ERROR=ON ^
   -D CMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" ^
   -D CMAKE_PREFIX_PATH="%CMAKE_PREFIX_PATH%" ^
   -S . -B build || Exit /B 1
 
-cmake --build build --config Release
+cmake --build build --config %CMAKE_BUILD_TYPE%
 :: TODO || Exit /B 1
 :: fix MSVC MSBuild static error:
 :: IMPORTED_LOCATION not set for imported target "GEOS::geos_c" configuration "MinSizeRel"
@@ -67,7 +72,7 @@ cmake --build build --config Release
 :: geos.lib(HCoordinate.obj) : error LNK2001: unresolved external symbol __imp__calloc_dbg [C:\a\geos\geos\tests\postinstall\c_app\build\c_app.vcxproj]
 :: ...
 
-ctest --test-dir build --output-on-failure --verbose --timeout 2 -C Release
+ctest --test-dir build --output-on-failure --verbose --timeout 2 -C %CMAKE_BUILD_TYPE%
 :: TODO || Exit /B 1
 :: fix MSVC Ninja static error:
 :: Test #1: test_length ......................***Timeout
@@ -81,20 +86,20 @@ Cd cpp_app
 If exist build Rd /s /q build || Exit /B 1
 
 cmake ^
-  -D CMAKE_BUILD_TYPE=Release ^
+  -D CMAKE_BUILD_TYPE=%CMAKE_BUILD_TYPE% ^
   -D CMAKE_COMPILE_WARNING_AS_ERROR=ON ^
   -D CMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" ^
   -D CMAKE_PREFIX_PATH="%CMAKE_PREFIX_PATH%" ^
   -S . -B build || Exit /B 1
 
-cmake --build build --config Release
+cmake --build build --config %CMAKE_BUILD_TYPE%
 :: TODO || Exit /B 1
 :: fix MSVC MSBuild shared error:
 :: IMPORTED_IMPLIB not set for imported target "GEOS::geos" configuration "MinSizeRel"
 :: IMPORTED_IMPLIB not set for imported target "GEOS::geos" configuration "RelWithDebInfo"
 :: Test #1: test_length ......................***Exception: SegFault
 
-ctest --test-dir build --output-on-failure --verbose --timeout 2 -C Release
+ctest --test-dir build --output-on-failure --verbose --timeout 2 -C %CMAKE_BUILD_TYPE%
 :: TODO || Exit /B 1
 
 Cd ..

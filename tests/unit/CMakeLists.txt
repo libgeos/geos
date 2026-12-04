@@ -16,8 +16,7 @@ unset(_sources)
 
 # test that std::filesystem header actually is there and works
 if(NOT CMAKE_REQUIRED_QUIET)
-  # CMake 3.17+ use CHECK_START/CHECK_PASS/CHECK_FAIL
-  message(STATUS "Checking if compiler supports std::filesystem")
+  message(CHECK_START "Checking if compiler supports std::filesystem")
 endif()
 set(_filename "${CMAKE_CURRENT_BINARY_DIR}/has_filesystem.cpp")
 write_file(${_filename} "\
@@ -31,14 +30,12 @@ file(REMOVE "${_filename}")
 unset(_filename)
 if(HAVE_STD_FILESYSTEM)
   if(NOT CMAKE_REQUIRED_QUIET)
-    # CMake 3.17+ use CHECK_START/CHECK_PASS/CHECK_FAIL
-    message(STATUS "Checking if compiler supports std::filesystem - yes")
+    message(CHECK_PASS "yes")
   endif()
   target_compile_definitions(test_geos_unit PRIVATE HAVE_STD_FILESYSTEM)
 else()
   if(NOT CMAKE_REQUIRED_QUIET)
-    # CMake 3.17+ use CHECK_START/CHECK_PASS/CHECK_FAIL
-    message(STATUS "Checking if compiler supports std::filesystem - no")
+    message(CHECK_PASS "no")
   endif()
   target_compile_definitions(test_geos_unit PRIVATE HAVE_STD_FILESYSTEM=0)
 endif()
