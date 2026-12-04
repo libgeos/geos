@@ -534,6 +534,11 @@ configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/geos-config.cmake"
   "${CMAKE_CURRENT_BINARY_DIR}/geos-config.cmake"
   COPYONLY)
 
+set_target_properties(geos PROPERTIES
+  MAP_IMPORTED_CONFIG_MINSIZEREL Release
+  MAP_IMPORTED_CONFIG_RELWITHDEBINFO Release
+  )
+
 install(TARGETS geos geos_cxx_flags
   EXPORT geos-targets
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
