@@ -25,6 +25,7 @@
 #include <geos/geom/Geometry.h>
 #include <geos/geom/Location.h>
 #include <geos/geom/SimpleCurve.h>
+#include <geos/math/DD.h>
 
 using geos::geom::CoordinateXY;
 
@@ -268,8 +269,28 @@ RayCrossingCounter::countArc(const geom::CircularArc& arc)
     // a horizontal ray running from the test point in
     // the positive x direction.
 
-    // If the arc is degenerate, process it is two line segments
-    if (arc.isLinear()) {
+    if (arc.isCircle()) {
+        if (point == arc.p0() || point == arc.p1()) {
+            isPointOnSegment = true;
+            return;
+        }
+
+        using math::DD;
+        const DD dx0 = DD(point.x) - DD(arc.p0().x);
+        const DD dy0 = DD(point.y) - DD(arc.p0().y);
+        const DD dx1 = DD(point.x) - DD(arc.p1().x);
+        const DD dy1 = DD(point.y) - DD(arc.p1().y);
+        const DD dot = dx0 * dx1 + dy0 * dy1;
+        if (dot.isZero()) {
+            isPointOnSegment = true;
+        } else if (dot.isNegative()) {
+            crossingCount++;
+        }
+        return;
+    }
+
+    // If the arc is degenerate, process it as two line segments
+    if (arc.getOrientation() == Orientation::COLLINEAR || arc.isLinear()) {
         countSegment(arc.p0(), arc.p1());
         countSegment(arc.p1(), arc.p2());
         return;

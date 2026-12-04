@@ -15,8 +15,10 @@
 #include <geos/algorithm/Angle.h>
 #include <geos/algorithm/CircularArcs.h>
 #include <geos/algorithm/CurveToLineParams.h>
+#include <geos/algorithm/PointLocation.h>
 #include <geos/geom/CircularArc.h>
 #include <geos/geom/Envelope.h>
+#include <geos/math/DD.h>
 #include <geos/triangulate/quadedge/TrianglePredicate.h>
 #include <sstream>
 
@@ -197,6 +199,20 @@ CircularArc::containsPoint(const CoordinateXY& q) const
 {
     if (q == p0() || q == p1() || q == p2()) {
         return true;
+    }
+
+    if (isCircle()) {
+        using math::DD;
+        const DD dx0 = DD(q.x) - DD(p0().x);
+        const DD dy0 = DD(q.y) - DD(p0().y);
+        const DD dx1 = DD(q.x) - DD(p1().x);
+        const DD dy1 = DD(q.y) - DD(p1().y);
+        return (dx0 * dx1 + dy0 * dy1).isZero();
+    }
+
+    if (getOrientation() == algorithm::Orientation::COLLINEAR) {
+        return algorithm::PointLocation::isOnSegment(q, p0(), p1()) ||
+               algorithm::PointLocation::isOnSegment(q, p1(), p2());
     }
 
     //auto dist = std::abs(q.distance(getCenter()) - getRadius());

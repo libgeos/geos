@@ -204,4 +204,47 @@ void object::test<8>() {
     ensure_equals(arc.p0(), CoordinateXY(2, 0));
 }
 
+template<>
+template<>
+void object::test<9>()
+{
+    set_test_name("CircularArc::containsPoint on collinear and zero-length arcs");
+
+    CircularArc collinear = CircularArc::create(CoordinateXY{0, 0}, {1, 0}, {3, 0});
+    ensure(collinear.containsPoint({0, 0}));
+    ensure(collinear.containsPoint({0.5, 0}));
+    ensure(collinear.containsPoint({1, 0}));
+    ensure(collinear.containsPoint({2, 0}));
+    ensure(collinear.containsPoint({3, 0}));
+    ensure(!collinear.containsPoint({-1, 0}));
+    ensure(!collinear.containsPoint({4, 0}));
+    ensure(!collinear.containsPoint({2, 1}));
+
+    CircularArc collapsed = CircularArc::create(CoordinateXY{1, 1}, {1, 1}, {1, 1});
+    ensure(collapsed.containsPoint({1, 1}));
+    ensure(!collapsed.containsPoint({2, 2}));
+
+    CircularArc bigCollinear = CircularArc::create(CoordinateXY{0, 0}, {10000, 0}, {30001, 0});
+    ensure(bigCollinear.containsPoint({20000, 0}));
+    ensure(!bigCollinear.containsPoint({40000, 0}));
+
+    CircularArc shallowInt = CircularArc::create(CoordinateXY{0, 0}, {1000000000, 2}, {2000000000, 0});
+    ensure(!shallowInt.containsPoint({500000000, 1}));
+
+    CircularArc shallowFloat = CircularArc::create(CoordinateXY{0, 0}, {1000, 0.000001}, {2000, 0});
+    ensure(!shallowFloat.containsPoint({500, 0.0000005}));
+
+    for (const auto& circle : {
+        CircularArc::create(CoordinateXY{-5, 0}, {5, 0}, {-5, 0}),
+        CircularArc::create(CoordinateXY{5, 0}, {-5, 0}, {5, 0})
+    }) {
+        ensure(circle.containsPoint({-5, 0}));
+        ensure(circle.containsPoint({5, 0}));
+        ensure(circle.containsPoint({0, 5}));
+        ensure(circle.containsPoint({3, 4}));
+        ensure(!circle.containsPoint({0, 0}));
+        ensure(!circle.containsPoint({4, 4}));
+    }
+}
+
 }

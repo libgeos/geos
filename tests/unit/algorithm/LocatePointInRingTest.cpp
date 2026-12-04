@@ -361,5 +361,29 @@ void object::test<15>()
     runPtLocator(Location::EXTERIOR, {125, 5}, wkt);
 }
 
+template<>
+template<>
+void object::test<16>()
+{
+    set_test_name("full-circle CurvePolygon in all 4 diameter orientations");
+
+    for (const char* wkt : {
+        "CURVEPOLYGON (CIRCULARSTRING (-5 0, 5 0, -5 0))",
+        "CURVEPOLYGON (CIRCULARSTRING (5 0, -5 0, 5 0))",
+        "CURVEPOLYGON (CIRCULARSTRING (0 -5, 0 5, 0 -5))",
+        "CURVEPOLYGON (CIRCULARSTRING (0 5, 0 -5, 0 5))"
+    }) {
+        runPtLocator(Location::INTERIOR, {0, 0}, wkt);
+        runPtLocator(Location::INTERIOR, {3, 3}, wkt);
+        runPtLocator(Location::BOUNDARY, {-5, 0}, wkt);
+        runPtLocator(Location::BOUNDARY, {5, 0}, wkt);
+        runPtLocator(Location::BOUNDARY, {0, 5}, wkt);
+        runPtLocator(Location::BOUNDARY, {0, -5}, wkt);
+        runPtLocator(Location::BOUNDARY, {3, 4}, wkt);
+        runPtLocator(Location::EXTERIOR, {4, 4}, wkt);
+        runPtLocator(Location::EXTERIOR, {6, 0}, wkt);
+    }
+}
+
 } // namespace tut
 

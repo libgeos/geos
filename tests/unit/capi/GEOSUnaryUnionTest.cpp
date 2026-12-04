@@ -348,6 +348,22 @@ void object::test<18>()
     ensure_geometry_equals(result_, expected_, 1e-8);
 }
 
+template<>
+template<>
+void object::test<19>()
+{
+    set_test_name("zero-length ZM line is retained as a point");
+
+    input_ = fromWKT("GEOMETRYCOLLECTION (LINESTRING ZM (10 10 7 9, 10 10 7 9), POINT ZM (1 1 2 3))");
+    result_ = GEOSUnaryUnion(input_);
+    ensure(result_);
+
+    expected_ = fromWKT("MULTIPOINT ZM ((1 1 2 3), (10 10 7 9))");
+    GEOSNormalize(result_);
+    GEOSNormalize(expected_);
+    ensure_geometry_equals_identical(result_, expected_);
+}
+
 } // namespace tut
 
 

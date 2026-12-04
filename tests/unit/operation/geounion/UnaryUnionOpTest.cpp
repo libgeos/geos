@@ -220,5 +220,137 @@ void object::test<8>() {
     doTest(geoms, "GEOMETRYCOLLECTION (POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0)), POINT M (12 13 14))");
 }
 
+// Zero-length line is kept as a point (GH-1224)
+template<>
+template<>
+void object::test<9>()
+{
+    static char const* const geoms[] = {
+        "GEOMETRYCOLLECTION (POLYGON EMPTY, POINT EMPTY, LINESTRING (10 10, 10 10), POINT (1 1))",
+        nullptr
+    };
+    doTest(geoms, "MULTIPOINT ((1 1), (10 10))");
+}
+
+// Zero-length line on another line is absorbed
+template<>
+template<>
+void object::test<10>()
+{
+    static char const* const geoms[] = {
+        "MULTILINESTRING ((0 0, 0 0), (0 0, 2 0))",
+        nullptr
+    };
+    doTest(geoms, "LINESTRING (0 0, 2 0)");
+}
+
+// Zero-length CircularString is kept as a point preserving Z and M
+template<>
+template<>
+void object::test<11>()
+{
+    static char const* const geoms[] = {
+        "GEOMETRYCOLLECTION (CIRCULARSTRING ZM (10 10 7 9, 10 10 7 9, 10 10 7 9), POINT ZM (1 1 2 3))",
+        nullptr
+    };
+    doTest(geoms, "MULTIPOINT ZM ((1 1 2 3), (10 10 7 9))");
+}
+
+// Zero-length CompoundCurve is kept as a point
+template<>
+template<>
+void object::test<12>()
+{
+    static char const* const geoms[] = {
+        "GEOMETRYCOLLECTION (COMPOUNDCURVE ((10 10, 10 10), CIRCULARSTRING (10 10, 10 10, 10 10)), POINT (1 1))",
+        nullptr
+    };
+    doTest(geoms, "MULTIPOINT ((1 1), (10 10))");
+}
+
+// Zero-length curve in a MultiCurve with curved components
+template<>
+template<>
+void object::test<13>()
+{
+    static char const* const retained[] = {
+        "MULTICURVE ((10 10, 10 10), CIRCULARSTRING (0 0, 1 1, 2 0), (5 5, 6 6))",
+        nullptr
+    };
+    doTest(retained, "GEOMETRYCOLLECTION (POINT (10 10), CIRCULARSTRING (0 0, 1 1, 2 0), LINESTRING (5 5, 6 6))");
+
+    static char const* const absorbed[] = {
+        "MULTICURVE ((1 1, 1 1), CIRCULARSTRING (0 0, 1 1, 2 0), (5 5, 6 6))",
+        nullptr
+    };
+    doTest(absorbed, "MULTICURVE (CIRCULARSTRING (0 0, 1 1, 2 0), (5 5, 6 6))");
+}
+
+// Zero-length line absorbed by collinear CircularString and CompoundCurve
+template<>
+template<>
+void object::test<14>()
+{
+    static char const* const arc[] = {
+        "GEOMETRYCOLLECTION (CIRCULARSTRING (0 0, 1 0, 3 0), LINESTRING (2 0, 2 0))",
+        nullptr
+    };
+    doTest(arc, "CIRCULARSTRING (0 0, 1 0, 3 0)");
+
+    static char const* const compound[] = {
+        "GEOMETRYCOLLECTION (COMPOUNDCURVE (CIRCULARSTRING (0 0, 1 0, 3 0), (3 0, 4 0)), LINESTRING (2 0, 2 0))",
+        nullptr
+    };
+    doTest(compound, "COMPOUNDCURVE (CIRCULARSTRING (0 0, 1 0, 3 0), (3 0, 4 0))");
+}
+
+// Empty line sibling is dropped when zero-length line yields a non-empty point
+template<>
+template<>
+void object::test<15>()
+{
+    static char const* const geoms[] = {
+        "MULTILINESTRING (EMPTY, (10 10, 10 10))",
+        nullptr
+    };
+    doTest(geoms, "POINT (10 10)");
+}
+
+// Nearly-straight CircularString retains chord point; truly collinear absorbs point
+template<>
+template<>
+void object::test<16>()
+{
+    static char const* const shallowInt[] = {
+        "GEOMETRYCOLLECTION (CIRCULARSTRING (0 0, 1000000000 2, 2000000000 0), POINT (500000000 1))",
+        nullptr
+    };
+    doTest(shallowInt, "GEOMETRYCOLLECTION (POINT (500000000 1), CIRCULARSTRING (0 0, 1000000000 2, 2000000000 0))");
+
+    static char const* const shallowFloat[] = {
+        "GEOMETRYCOLLECTION (CIRCULARSTRING (0 0, 1000 0.000001, 2000 0), POINT (500 0.0000005))",
+        nullptr
+    };
+    doTest(shallowFloat, "GEOMETRYCOLLECTION (POINT (500 0.0000005), CIRCULARSTRING (0 0, 1000 0.000001, 2000 0))");
+}
+
+// Full-circle CurvePolygon retains exterior zero-length line and absorbs interior one
+template<>
+template<>
+void object::test<17>()
+{
+    static char const* const exterior[] = {
+        "GEOMETRYCOLLECTION (CURVEPOLYGON (CIRCULARSTRING (-5 0, 5 0, -5 0)), LINESTRING (4 4, 4 4))",
+        nullptr
+    };
+    doTest(exterior, "GEOMETRYCOLLECTION (POINT (4 4), CURVEPOLYGON (CIRCULARSTRING (-5 0, 5 0, -5 0)))");
+
+    static char const* const interior[] = {
+        "GEOMETRYCOLLECTION (CURVEPOLYGON (CIRCULARSTRING (5 0, -5 0, 5 0)), LINESTRING (0 0, 0 0))",
+        nullptr
+    };
+    doTest(interior, "CURVEPOLYGON (CIRCULARSTRING (5 0, -5 0, 5 0))");
+}
+
 } // namespace tut
 

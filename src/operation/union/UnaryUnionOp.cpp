@@ -16,27 +16,58 @@
  *
  **********************************************************************/
 
-#include <memory> // for unique_ptr
-#include <cassert> // for assert
 #include <algorithm> // for copy
+#include <cassert> // for assert
+#include <cmath>
+#include <memory> // for unique_ptr
 
 #include <geos/operation/union/UnaryUnionOp.h>
 #include <geos/operation/union/CascadedPolygonUnion.h>
 #include <geos/operation/union/PointGeometryUnion.h>
 #include <geos/geom/Coordinate.h>
+#include <geos/geom/CoordinateSequence.h>
+#include <geos/geom/Curve.h>
 #include <geos/geom/Point.h>
 #include <geos/geom/MultiPoint.h>
 #include <geos/geom/MultiLineString.h>
 #include <geos/geom/MultiPolygon.h>
 #include <geos/geom/GeometryCollection.h>
 #include <geos/geom/Geometry.h>
+#include <geos/geom/GeometryFilter.h>
 #include <geos/geom/Location.h>
 #include <geos/geom/GeometryFactory.h>
+#include <geos/geom/SimpleCurve.h>
+#include <geos/geom/Surface.h>
 #include <geos/geom/util/GeometryCombiner.h>
 #include <geos/algorithm/PointLocator.h>
 #include <geos/util.h>
 
-using geos::geom::util::GeometryExtracter;
+namespace {
+
+bool
+isZeroLength(const geos::geom::Curve& curve)
+{
+    if (curve.isEmpty()) {
+        return false;
+    }
+
+    const geos::geom::CoordinateXY& first = curve.getStartCoordinate();
+    if (!std::isfinite(first.x) || !std::isfinite(first.y)) {
+        return false;
+    }
+
+    for (std::size_t i = 0, nCurves = curve.getNumCurves(); i < nCurves; ++i) {
+        const geos::geom::CoordinateSequence* seq = curve.getCurveN(i)->getCoordinatesRO();
+        for (std::size_t j = 0, nPts = seq->size(); j < nPts; ++j) {
+            if (!seq->getAt<geos::geom::CoordinateXY>(j).equals2D(first)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+} // anonymous namespace
 
 namespace geos {
 namespace operation { // geos::operation
@@ -70,9 +101,37 @@ UnaryUnionOp::extract(const geom::Geometry& geom)
         geomFact = geom.getFactory();
     }
 
-    GeometryExtracter::extract<geom::Surface>(geom, polygons);
-    GeometryExtracter::extract<geom::Curve>(geom, lines);
-    GeometryExtracter::extract<geom::Point>(geom, points);
+    struct Extracter : public geom::GeometryFilter {
+        UnaryUnionOp& op;
+
+        explicit Extracter(UnaryUnionOp& p_op) : op(p_op) {}
+
+        void
+        filter_ro(const geom::Geometry* g) override
+        {
+            if (const auto* s = dynamic_cast<const geom::Surface*>(g)) {
+                op.polygons.push_back(s);
+            }
+            else if (const auto* c = dynamic_cast<const geom::Curve*>(g)) {
+                if (isZeroLength(*c)) {
+                    // A zero-length curve has the point-set of its single
+                    // coordinate. OverlayNG drops collapsed edges, so union
+                    // it as a Point instead.
+                    op.collapsedLines.emplace_back(c->getStartPoint());
+                    op.points.push_back(op.collapsedLines.back().get());
+                }
+                else {
+                    op.lines.push_back(c);
+                }
+            }
+            else if (const auto* p = dynamic_cast<const geom::Point*>(g)) {
+                op.points.push_back(p);
+            }
+        }
+    };
+
+    Extracter extracter(*this);
+    geom.apply_ro(&extracter);
 }
 
 /*public*/
@@ -124,7 +183,7 @@ UnaryUnionOp::Union(geos::util::ProgressFunction* progressFunction)
     if(! unionPoints.get()) {
         ret = std::move(unionLA);
     }
-    else if(! unionLA.get()) {
+    else if(! unionLA.get() || (unionLA->isEmpty() && !unionPoints->isEmpty())) {
         ret = std::move(unionPoints);
     }
     else {

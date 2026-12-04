@@ -212,6 +212,7 @@ private:
     std::vector<const geom::Surface*> polygons;
     std::vector<const geom::Curve*> lines;
     std::vector<const geom::Point*> points;
+    std::vector<std::unique_ptr<geom::Point>> collapsedLines;
 
     const geom::GeometryFactory* geomFact;
     std::unique_ptr<geom::Geometry> empty;
