@@ -9,7 +9,7 @@
 # See the COPYING file for more information.
 ##############################################################################
 
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.22.1)
 
 #-----------------------------------------------------------------------------
 # Diagnostic info, shown with: cmake --log-level VERBOSE ...
@@ -406,8 +406,7 @@ check_include_file_cxx(cfenv HAVE_FENV_H)
 add_library(geos "")
 add_library(GEOS::geos ALIAS geos)
 target_link_libraries(geos PUBLIC geos_cxx_flags PRIVATE $<BUILD_INTERFACE:ryu>)
-# ryu is an object library, nothing is actually being linked here. The BUILD_INTERFACE
-# switch was necessary to build on AppVeyor (CMake 3.16.2) but not locally (CMake 3.16.3)
+# ryu is an object library, nothing is actually being linked here.
 
 # Leave install with an RPATH approach to linking
 #if(APPLE AND BUILD_SHARED_LIBS)

@@ -205,10 +205,10 @@ jobs:
       if: matrix.ci.c_compiler == 'gcc-10'
       run: |
         set -e
-        cmake_minimum_required=3.15.4
-        wget -q https://github.com/Kitware/CMake/releases/download/v${cmake_minimum_required}/cmake-${cmake_minimum_required}-Linux-x86_64.tar.gz
+        cmake_minimum_required=3.22.1
+        wget -q https://github.com/Kitware/CMake/releases/download/v${cmake_minimum_required}/cmake-${cmake_minimum_required}-linux-x86_64.tar.gz
         mkdir -p $HOME/.local
-        tar xf cmake-${cmake_minimum_required}-Linux-x86_64.tar.gz --strip-components=1 -C $HOME/.local
+        tar xf cmake-${cmake_minimum_required}-linux-x86_64.tar.gz --strip-components=1 -C $HOME/.local
         echo "$HOME/.local/bin" >> $GITHUB_PATH
 
     - uses: actions/checkout@v7.0.1
