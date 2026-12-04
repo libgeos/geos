@@ -191,6 +191,7 @@ jobs:
     env:
       CC: ${{ matrix.ci.c_compiler }}
       CXX: ${{ matrix.ci.cxx_compiler }}
+      CFLAGS: -Wstrict-prototypes
 
     steps:
 

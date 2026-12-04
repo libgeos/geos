@@ -12,7 +12,7 @@ geos_msg_handler(const char* fmt, ...)
     va_end(ap);
 }
 
-int test_length() {
+int test_length(void) {
     GEOSWKTReader* reader = GEOSWKTReader_create();
     GEOSGeometry* geom_a = GEOSWKTReader_read(reader, "LINESTRING(0 0, 40 0, 40 2)");
     double length = 0.0;
@@ -21,7 +21,7 @@ int test_length() {
     return res == 1 ? 0 : 0;
 }
 
-int usage()
+int usage(void)
 {
     fprintf(stderr, "Use option -l or -v\n");
     return 1;
