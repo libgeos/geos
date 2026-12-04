@@ -18,6 +18,9 @@ sudo apt install libbenchmark-dev
 
 # Fedora
 sudo dnf install google-benchmark-devel
+
+# openSUSE
+sudo zypper install benchmark-devel
 ```
 
 Then build:
