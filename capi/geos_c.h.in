@@ -6314,7 +6314,7 @@ extern GEOSGeometry GEOS_DLL *GEOSCurveToLine(
     const GEOSGeometry* g,
     const GEOSCurveToLineParams* params);
 
-extern GEOSCurveToLineParams GEOS_DLL *GEOSCurveToLineParams_create();
+extern GEOSCurveToLineParams GEOS_DLL *GEOSCurveToLineParams_create(void);
 
 extern void GEOS_DLL GEOSCurveToLineParams_destroy(GEOSCurveToLineParams* params);
 
@@ -6356,7 +6356,7 @@ extern GEOSGeometry GEOS_DLL *GEOSLineToCurve(
     const GEOSGeometry* g,
     const GEOSLineToCurveParams* params);
 
-extern GEOSLineToCurveParams GEOS_DLL *GEOSLineToCurveParams_create();
+extern GEOSLineToCurveParams GEOS_DLL *GEOSLineToCurveParams_create(void);
 
 extern void GEOS_DLL GEOSLineToCurveParams_destroy(GEOSLineToCurveParams* params);
 
