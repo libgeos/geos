@@ -118,14 +118,6 @@ else()
   endif()
 endif()
 
-if(CMAKE_VERSION VERSION_LESS 3.21)
-  if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
-    set(PROJECT_IS_TOP_LEVEL ON)
-  else()
-    set(PROJECT_IS_TOP_LEVEL OFF)
-  endif()
-endif()
-
 #-----------------------------------------------------------------------------
 # Setup
 #-----------------------------------------------------------------------------
