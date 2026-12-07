@@ -27,6 +27,7 @@
 #include <iosfwd>
 #include <cstdint>
 #include <cstddef>
+#include <array>
 
 // Forward declarations
 namespace geos {
@@ -213,8 +214,8 @@ private:
     bool includeSRID;
 
     std::ostream* outStream;
-
-    unsigned char buf[8];
+    
+    std::array<unsigned char, 8> buf;
 
     void writePoint(const geom::Point& p);
     void writePointEmpty(const geom::Point& p);
