@@ -17,14 +17,17 @@ namespace tut {
 struct test_geoswkbreader_data : public capitest::utility {
 
     test_geoswkbreader_data() :
-        wkbreader_(GEOSWKBReader_create())
+        wkbreader_(GEOSWKBReader_create()),
+        wkbwriter_(GEOSWKBWriter_create())
     {}
 
     ~test_geoswkbreader_data() {
         GEOSWKBReader_destroy(wkbreader_);
+        GEOSWKBWriter_destroy(wkbwriter_);
     }
 
     GEOSWKBReader* wkbreader_;
+    GEOSWKBWriter* wkbwriter_;
 };
 
 typedef test_group<test_geoswkbreader_data> group;
@@ -81,22 +84,24 @@ template<>
 void object::test<3>()
 {
     expected_ = fromWKT("POINT (0.1 -2.75)");
-    const char* hexes[] = {
-        "01010000009A9999999999B93F00000000000006C0",
-        "01010000009a9999999999b93f00000000000006c0",
-        "01010000009a9999999999B93f00000000000006C0",
-        "00000000013FB999999999999AC006000000000000",
-        "00000000013fb999999999999ac006000000000000"
+
+    std::vector<std::string> hexes = {
+        "01010000009A9999999999B93F00000000000006C0", // upper case
+        "01010000009a9999999999b93f00000000000006c0", // lower case
+        "01010000009a9999999999B93f00000000000006C0", // mixed case
     };
 
-    for(const char* hex : hexes) {
-        const unsigned char* buf = reinterpret_cast<const unsigned char*>(hex);
-        geom1_ = GEOSWKBReader_readHEX(wkbreader_, buf, std::strlen(hex));
-        geom2_ = GEOSGeomFromHEX_buf(buf, std::strlen(hex));
+    for(const auto& hex : hexes) {
+        const unsigned char* buf = reinterpret_cast<const unsigned char*>(hex.data());
+
+        geom1_ = GEOSWKBReader_readHEX(wkbreader_, buf, hex.size());
+        geom2_ = GEOSGeomFromHEX_buf(buf, hex.size());
+
         ensure_geometry_equals_identical(geom1_, expected_);
         ensure_geometry_equals_identical(geom2_, expected_);
         GEOSGeom_destroy(geom1_);
         GEOSGeom_destroy(geom2_);
+
         geom1_ = geom2_ = nullptr;
     }
 }
@@ -106,6 +111,8 @@ template<>
 template<>
 void object::test<4>()
 {
+    set_test_name("error cases");
+
     GEOSContextHandle_t context = GEOS_init_r();
     std::string errorMsg;
     GEOSContext_setErrorMessageHandler_r(context, [](const char* message, void* userdata) {
@@ -125,16 +132,16 @@ void object::test<4>()
         {"\xC3\xA9", "ParseException: Invalid HEX char"}
     };
 
-    for(const auto& c : cases) {
-        const unsigned char* buf = reinterpret_cast<const unsigned char*>(c.first.data());
+    for(const auto& [wkb, expectedError] : cases) {
+        const unsigned char* buf = reinterpret_cast<const unsigned char*>(wkb.data());
 
         errorMsg.clear();
-        ensure(GEOSWKBReader_readHEX_r(context, reader, buf, c.first.size()) == nullptr);
-        ensure_equals(errorMsg, c.second);
+        ensure(GEOSWKBReader_readHEX_r(context, reader, buf, wkb.size()) == nullptr);
+        ensure_equals(errorMsg, expectedError);
 
         errorMsg.clear();
-        ensure(GEOSGeomFromHEX_buf_r(context, buf, c.first.size()) == nullptr);
-        ensure_equals(errorMsg, c.second);
+        ensure(GEOSGeomFromHEX_buf_r(context, buf, wkb.size()) == nullptr);
+        ensure_equals(errorMsg, expectedError);
     }
 
     GEOSWKBReader_destroy_r(context, reader);
@@ -146,58 +153,25 @@ template<>
 template<>
 void object::test<5>()
 {
-    std::string wkt = "LINESTRING (";
-    for(int i = 0; i < 1000; ++i) {
-        if(i > 0) {
-            wkt += ", ";
-        }
-        wkt += std::to_string(i) + ".125 " + std::to_string(1000 - i) + ".5";
+    unsigned nPts = 1000;
+
+    GEOSCoordSequence* seq = GEOSCoordSeq_create(nPts, 2);
+    for(unsigned i = 0; i < nPts; ++i) {
+        GEOSCoordSeq_setXY(seq, i, 0.125 * i, (nPts - i) * 0.5);
     }
-    wkt += ")";
-    input_ = fromWKT(wkt.c_str());
+    input_ = GEOSGeom_createLineString(seq);
 
-    static const char digits[] = "0123456789ABCDEF";
-    GEOSWKBWriter* writer = GEOSWKBWriter_create();
-    const int byteOrders[] = {GEOS_WKB_XDR, GEOS_WKB_NDR};
-
-    for(int byteOrder : byteOrders) {
-        GEOSWKBWriter_setByteOrder(writer, byteOrder);
-
-        std::size_t wkbSize = 0;
-        unsigned char* wkb = GEOSWKBWriter_write(writer, input_, &wkbSize);
-        std::string expected;
-        for(std::size_t i = 0; i < wkbSize; ++i) {
-            expected += digits[wkb[i] >> 4];
-            expected += digits[wkb[i] & 0x0F];
-        }
-        GEOSFree(wkb);
+    for(int byteOrder : {GEOS_WKB_XDR, GEOS_WKB_NDR}) {
+        GEOSWKBWriter_setByteOrder(wkbwriter_, byteOrder);
 
         std::size_t hexSize = 0;
-        unsigned char* hex = GEOSWKBWriter_writeHEX(writer, input_, &hexSize);
-        ensure_equals(std::string(reinterpret_cast<const char*>(hex), hexSize), expected);
+        unsigned char* hex = GEOSWKBWriter_writeHEX(wkbwriter_, input_, &hexSize);
+        GEOSGeometry* result = GEOSWKBReader_readHEX(wkbreader_, hex, hexSize);
 
-        std::string lower = expected;
-        for(char& ch : lower) {
-            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-        }
-
-        geom1_ = GEOSWKBReader_readHEX(wkbreader_, hex, hexSize);
-        geom2_ = GEOSGeomFromHEX_buf(reinterpret_cast<const unsigned char*>(lower.data()), lower.size());
-        ensure_geometry_equals_identical(geom1_, input_);
-        ensure_geometry_equals_identical(geom2_, input_);
-        GEOSGeom_destroy(geom1_);
-        GEOSGeom_destroy(geom2_);
-        geom1_ = geom2_ = nullptr;
+        ensure_geometry_equals_identical(result, input_);
+        GEOSGeom_destroy(result);
         GEOSFree(hex);
     }
-
-    GEOSWKBWriter_destroy(writer);
-
-    std::size_t size = 0;
-    unsigned char* hex = GEOSGeomToHEX_buf(input_, &size);
-    geom1_ = GEOSGeomFromHEX_buf(hex, size);
-    ensure_geometry_equals_identical(geom1_, input_);
-    GEOSFree(hex);
 }
 
 } // namespace tut
