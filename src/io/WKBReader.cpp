@@ -84,8 +84,8 @@ WKBReader::printHEX(std::istream& is, std::ostream& os)
     is.seekg(0, std::ios::beg); // rewind input stream
 
     // Convert and write in blocks
-    std::array<char, 4096> in;
-    std::array<char, 2*in.size()> out;
+    std::array<char, 4096> in{};
+    std::array<char, 2*in.size()> out{};
     bool first = true;
     while(is.read(in.data(), in.size()) || is.gcount() > 0) {
         const std::size_t n = static_cast<std::size_t>(is.gcount());
