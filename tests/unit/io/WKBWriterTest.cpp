@@ -54,11 +54,20 @@ struct test_wkbwriter_data {
         ensure_equals(wkt, out.str(), hex );
     }
 
-    static std::string toHex(const std::string& bytes) {
-        std::istringstream in(bytes);
-        std::ostringstream out;
-        geos::io::WKBReader::printHEX(in, out);
-        return out.str();
+    static std::string
+    toHex(const std::string& bytes)
+    {
+        // Simplified implementation of  WKBReader::printHEX
+        // allows us to verify that batching behavior of that function is correct.
+        static constexpr char digits[] = "0123456789ABCDEF";
+
+        std::string hex;
+        for(char ch : bytes) {
+            const unsigned char c = static_cast<unsigned char>(ch);
+            hex += digits[c >> 4];
+            hex += digits[c & 0x0F];
+        }
+        return hex;
     }
 
     void checkHexOutputWithSRID(const std::string& wkt, int srid, const std::string& hex) {
@@ -549,7 +558,7 @@ void object::test<21>
 // printHEX output stream formatting
 template<>
 template<>
-void object::test<23>
+void object::test<22>
 ()
 {
     // A width on the output stream pads the first digit, then resets

@@ -75,18 +75,6 @@ struct test_wkbreader_data {
         ensure_equals("readHEX(std::string) error", exstr, errstr);
     }
 
-    static std::string
-    toHex(const std::string& bytes, const char* digits)
-    {
-        std::string hex;
-        for(char ch : bytes) {
-            const unsigned char c = static_cast<unsigned char>(ch);
-            hex += digits[c >> 4];
-            hex += digits[c & 0x0F];
-        }
-        return hex;
-    }
-
     void
     testParseError(const std::string& hexwkb, const std::string& errstr)
     {
