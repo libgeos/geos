@@ -184,7 +184,7 @@ WKBReader::readHEX(std::istream& is)
 }
 
 std::unique_ptr<Geometry>
-WKBReader::readHEX(const std::string& hex)
+WKBReader::readHEX(std::string_view hex)
 {
     // Same checks, in the same order, as readHEX(std::istream&)
     std::vector<unsigned char> buf(hex.size() / 2);

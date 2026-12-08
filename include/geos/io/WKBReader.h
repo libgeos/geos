@@ -132,7 +132,7 @@ public:
      * @throws IOException
      * @throws ParseException
      */
-    std::unique_ptr<geom::Geometry> readHEX(const std::string& hex);
+    std::unique_ptr<geom::Geometry> readHEX(std::string_view hex);
 
     /**
      * \brief Print WKB in HEX form to out stream
