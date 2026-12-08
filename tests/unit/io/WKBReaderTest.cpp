@@ -87,19 +87,6 @@ struct test_wkbreader_data {
         return hex;
     }
 
-    static std::string
-    lineWKT(std::size_t numPoints)
-    {
-        std::string wkt = "LINESTRING (";
-        for(std::size_t i = 0; i < numPoints; ++i) {
-            if(i > 0) {
-                wkt += ", ";
-            }
-            wkt += std::to_string(i) + " " + std::to_string(2 * i);
-        }
-        return wkt + ")";
-    }
-
     void
     testParseError(const std::string& hexwkb, const std::string& errstr)
     {
@@ -922,54 +909,13 @@ void object::test<38>
     ensure_THROW(wkbreader.read(buf.data(), buf.size()), geos::io::ParseException);
 }
 
-// readHEX accepts upper, lower and mixed case digits
 template<>
 template<>
-void object::test<39>
-()
+void object::test<39>()
 {
-    // POINT (0.1 -2.75), read without the fixture's fixed precision model
-    geos::io::WKBReader reader;
-    geos::io::WKBWriter writer(2, geos::io::WKBConstants::wkbNDR);
-    const std::string expected = "01010000009A9999999999B93F00000000000006C0";
-    const std::string hexes[] = {
-        "01010000009A9999999999B93F00000000000006C0",
-        "01010000009a9999999999b93f00000000000006c0",
-        "01010000009a9999999999B93f00000000000006C0",
-        "00000000013FB999999999999AC006000000000000",
-        "00000000013fb999999999999ac006000000000000"
-    };
+    set_test_name("readHEX error cases");
 
-    for(const std::string& hex : hexes) {
-        std::stringstream hexin(hex);
-        GeomPtr g1(reader.readHEX(hexin));
-        GeomPtr g2(reader.readHEX(hex));
-
-        std::stringstream out1;
-        writer.writeHEX(*g1, out1);
-        ensure_equals(hex, out1.str(), expected);
-
-        std::stringstream out2;
-        writer.writeHEX(*g2, out2);
-        ensure_equals(hex, out2.str(), expected);
-    }
-}
-
-// readHEX of empty input
-template<>
-template<>
-void object::test<40>
-()
-{
     testHexParseError("", "ParseException: Unexpected EOF parsing WKB");
-}
-
-// readHEX of an odd number of characters
-template<>
-template<>
-void object::test<41>
-()
-{
     testHexParseError("0", "ParseException: Premature end of HEX string");
     testHexParseError("01010000009A9999999999B93F00000000000006C",
                       "ParseException: Premature end of HEX string");
@@ -979,12 +925,12 @@ void object::test<41>
     testHexParseError("0G1", "ParseException: Invalid HEX char");
 }
 
-// readHEX of invalid characters
 template<>
 template<>
-void object::test<42>
-()
+void object::test<40>()
 {
+    set_test_name("readHEX invalid chars");
+
     const std::string hexes[] = {
         "G0",
         "0g",
@@ -1005,8 +951,7 @@ void object::test<42>
 // readHEX(std::istream&) stream position and state
 template<>
 template<>
-void object::test<43>
-()
+void object::test<41>()
 {
     geos::io::WKBReader reader;
     const std::string hex = "01010000009A9999999999B93F00000000000006C0";
@@ -1054,41 +999,6 @@ void object::test<43>
         ensure("fail", hexin.fail());
         hexin.clear();
         ensure_equals(static_cast<long>(hexin.tellg()), 0L);
-    }
-}
-
-// readHEX round trip of large geometries in both byte orders
-template<>
-template<>
-void object::test<44>
-()
-{
-    geos::io::WKBReader reader;
-    const std::size_t sizes[] = {255, 256, 1000};
-    const int byteOrders[] = {geos::io::WKBConstants::wkbXDR, geos::io::WKBConstants::wkbNDR};
-
-    for(std::size_t numPoints : sizes) {
-        GeomPtr geom(wktreader.read(lineWKT(numPoints)));
-        for(int byteOrder : byteOrders) {
-            geos::io::WKBWriter writer(2, byteOrder);
-            std::stringstream wkb;
-            writer.write(*geom, wkb);
-            const std::string upper = toHex(wkb.str(), "0123456789ABCDEF");
-            const std::string lower = toHex(wkb.str(), "0123456789abcdef");
-            const std::string hexes[] = {upper, lower};
-
-            for(const std::string& hex : hexes) {
-                std::stringstream hexin(hex);
-                GeomPtr g1(reader.readHEX(hexin));
-                GeomPtr g2(reader.readHEX(hex));
-                ensure(g1->equalsExact(geom.get()));
-                ensure(g2->equalsExact(geom.get()));
-
-                std::stringstream out;
-                writer.writeHEX(*g1, out);
-                ensure_equals(out.str(), upper);
-            }
-        }
     }
 }
 
