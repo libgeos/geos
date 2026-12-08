@@ -151,26 +151,27 @@ void object::test<4>()
 // Hex round trip of a large geometry in both byte orders
 template<>
 template<>
-void object::test<5>()
-{
-    unsigned nPts = 1000;
+void object::test<5>() {
+    for (const unsigned nPts : {255u, 256u, 1000u}) {
+        GEOSCoordSequence* seq = GEOSCoordSeq_create(nPts, 2);
+        for(unsigned i = 0; i < nPts; ++i) {
+            GEOSCoordSeq_setXY(seq, i, 0.125 * i, (nPts - i) * 0.5);
+        }
+        GEOSGeometry* input = GEOSGeom_createLineString(seq);
 
-    GEOSCoordSequence* seq = GEOSCoordSeq_create(nPts, 2);
-    for(unsigned i = 0; i < nPts; ++i) {
-        GEOSCoordSeq_setXY(seq, i, 0.125 * i, (nPts - i) * 0.5);
-    }
-    input_ = GEOSGeom_createLineString(seq);
+        for(int byteOrder : {GEOS_WKB_XDR, GEOS_WKB_NDR}) {
+            GEOSWKBWriter_setByteOrder(wkbwriter_, byteOrder);
 
-    for(int byteOrder : {GEOS_WKB_XDR, GEOS_WKB_NDR}) {
-        GEOSWKBWriter_setByteOrder(wkbwriter_, byteOrder);
+            std::size_t hexSize = 0;
+            unsigned char* hex = GEOSWKBWriter_writeHEX(wkbwriter_, input, &hexSize);
+            GEOSGeometry* result = GEOSWKBReader_readHEX(wkbreader_, hex, hexSize);
 
-        std::size_t hexSize = 0;
-        unsigned char* hex = GEOSWKBWriter_writeHEX(wkbwriter_, input_, &hexSize);
-        GEOSGeometry* result = GEOSWKBReader_readHEX(wkbreader_, hex, hexSize);
+            ensure_geometry_equals_identical(result, input);
+            GEOSGeom_destroy(result);
+            GEOSFree(hex);
+        }
 
-        ensure_geometry_equals_identical(result, input_);
-        GEOSGeom_destroy(result);
-        GEOSFree(hex);
+        GEOSGeom_destroy(input);
     }
 }
 
