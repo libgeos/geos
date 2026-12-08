@@ -78,16 +78,16 @@ WKBReader::setFixStructure(bool doFixStructure)
 std::ostream&
 WKBReader::printHEX(std::istream& is, std::ostream& os)
 {
-    static const char hex[] = "0123456789ABCDEF";
+    static constexpr char hex[] = "0123456789ABCDEF";
 
-    std::streampos pos = is.tellg(); // take note of input stream get pointer
+    const std::streampos pos = is.tellg(); // take note of input stream get pointer
     is.seekg(0, std::ios::beg); // rewind input stream
 
     // Convert and write in blocks
-    char in[4096];
-    char out[2 * sizeof(in)];
+    std::array<char, 4096> in;
+    std::array<char, 2*in.size()> out;
     bool first = true;
-    while(is.read(in, sizeof(in)) || is.gcount() > 0) {
+    while(is.read(in.data(), in.size()) || is.gcount() > 0) {
         const std::size_t n = static_cast<std::size_t>(is.gcount());
         for(std::size_t i = 0; i < n; ++i) {
             const unsigned char c = static_cast<unsigned char>(in[i]);
@@ -103,7 +103,7 @@ WKBReader::printHEX(std::istream& is, std::ostream& os)
             start = 1;
             first = false;
         }
-        os.write(out + start, static_cast<std::streamsize>(2 * n - start));
+        os.write(out.data() + start, static_cast<std::streamsize>(2 * n - start));
     }
 
     is.clear(); // clear input stream eof flag
@@ -158,9 +158,10 @@ WKBReader::readHEX(std::istream& is)
     // Read the stream buffer directly. Consumes the same characters and
     // sets the same state bits as calling is.get() per character.
     const std::istream::sentry ok(is, true);
+    constexpr int eof = std::char_traits<char>::eof();
+
     if(ok) {
         std::streambuf& sb = *is.rdbuf();
-        const int eof = std::char_traits<char>::eof();
 
         while(true) {
             const int high = sb.sbumpc();
