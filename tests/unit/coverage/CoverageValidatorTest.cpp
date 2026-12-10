@@ -349,7 +349,28 @@ void object::test<15> ()
     checkValid(coverage);
 }
 
+// A polygon can meet the shell and a hole of its neighbour at the same point.
+template<>
+template<>
+void object::test<16> ()
+{
+    checkValid({
+        "POLYGON ((0 0, 0 10, 10 10, 10 0, 0 0), (0 0, 2 1, 1 2, 0 0))",
+        "POLYGON ((0 0, 2 1, 1 2, 0 0))",
+        "POLYGON ((0 0, -3 2, -3 -2, 0 0))"
+    });
+}
 
-
+// A ring inside one hole can touch the vertex it shares with another hole.
+template<>
+template<>
+void object::test<17> ()
+{
+    checkValid({
+        "POLYGON ((-5 -5, -5 5, 5 5, 5 -5, -5 -5),"
+        " (0 0, 4 -2, 4 2, 0 0), (0 0, -4 2, -4 -2, 0 0))",
+        "POLYGON ((0 0, 3 -1, 3 1, 0 0))"
+    });
+}
 
 } // namespace tut

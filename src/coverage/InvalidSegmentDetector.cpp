@@ -19,6 +19,7 @@
 #include <geos/algorithm/LineIntersector.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/LineSegment.h>
+#include <geos/geom/Polygon.h>
 #include <geos/noding/SegmentIntersector.h>
 #include <geos/noding/SegmentString.h>
 
@@ -161,8 +162,18 @@ InvalidSegmentDetector::isInteriorSegment(
         adjNext = temp;
     }
 
-    bool isInterior = PolygonNodeTopology::isInteriorSegment(&intVertex, adjPrev, adjNext, tgtEnd);
-    return isInterior;
+    if (!PolygonNodeTopology::isInteriorSegment(&intVertex, adjPrev, adjNext, tgtEnd)) {
+        return false;
+    }
+
+    // Where two rings touch, entering the interior side of one ring
+    // does not imply entering the polygon.
+    const auto* poly = adj->getPolygon();
+    if (poly != nullptr && poly->getNumInteriorRing() > 0) {
+        auto line = LineSegment(tgt0, tgt1).toGeometry(*poly->getFactory());
+        return !poly->touches(line.get());
+    }
+    return true;
 }
 
 
