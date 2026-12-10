@@ -27,8 +27,13 @@ void object::test<1>()
 
     std::size_t size{};
     unsigned char* hex = GEOSGeomToHEX_buf(geom1_, &size);
-    std::string hexStr(reinterpret_cast<char*>(hex));
+    std::string hexStr(reinterpret_cast<char*>(hex), size);
 
+    // Even though GEOSGeomToHEX_buf does not claim to return a
+    // null-terminated string, it has done so in the past.
+    // Make sure this behavior is preserved in case anyone
+    // depends on it.
+    ensure_equals(hex[size], '\0');
 
     if(getMachineByteOrder() == GEOS_WKB_XDR) {
         ensure_equals(hexStr,
@@ -69,7 +74,7 @@ void object::test<3>()
 
     std::size_t size;
     unsigned char* hex = GEOSGeomToHEX_buf_r(handle, geom1_, &size);
-    std::string hexStr(reinterpret_cast<char*>(hex));
+    std::string hexStr(reinterpret_cast<char*>(hex), size);
 
     // SELECT encode(ST_AsEWKB('POINT ZM (3 8 2 6)'::geometry, 'XDR'), 'hex')
     ensure_equals(hexStr, "00C00000014008000000000000402000000000000040000000000000004018000000000000");

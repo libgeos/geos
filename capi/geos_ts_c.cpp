@@ -1544,12 +1544,16 @@ extern "C" {
             WKBWriter w(handle->WKBOutputDims, byteOrder);
             std::ostringstream os(std::ios_base::binary);
             w.write(*g, os);
-            std::string wkbstring(os.str());
-            const std::size_t len = wkbstring.length();
 
+#if __cplusplus >= 202002L
+            const std::string_view wkbstring = os.view();
+#else
+            const std::string& wkbstring = os.str();
+#endif
+            const std::size_t len = wkbstring.length();
             unsigned char* result = static_cast<unsigned char*>(malloc(len));
-            if(result) {
-                std::memcpy(result, wkbstring.c_str(), len);
+            if (result) {
+                std::memcpy(result, wkbstring.data(), len);
                 *size = len;
             }
             return result;
@@ -1583,14 +1587,19 @@ extern "C" {
             WKBWriter w(handle->WKBOutputDims, byteOrder);
             std::ostringstream os(std::ios_base::binary);
             w.writeHEX(*g, os);
-            std::string hexstring(os.str());
-
-            char* result = gstrdup(hexstring);
-            if(result) {
-                *size = hexstring.length();
+#if __cplusplus >= 202002L
+            const std::string_view hexstring = os.view();
+#else
+            const std::string& hexstring = os.str();
+#endif
+            unsigned char* result = static_cast<unsigned char*>(malloc(hexstring.size() + 1));
+            if (result) {
+                std::memcpy(result, hexstring.data(), hexstring.size());
+                result[hexstring.size()] = '\0';
+                *size = hexstring.size();
             }
 
-            return reinterpret_cast<unsigned char*>(result);
+            return result;
         });
     }
 
@@ -4437,12 +4446,17 @@ extern "C" {
             std::ostringstream os(std::ios_base::binary);
             writer->write(*geom, os);
 
+#if __cplusplus >= 202002L
+            const std::string_view wkbstring = os.view();
+#else
             const std::string& wkbstring = os.str();
+#endif
             const std::size_t len = wkbstring.length();
-
-            unsigned char* result = (unsigned char*) malloc(len);
-            std::memcpy(result, wkbstring.c_str(), len);
-            *size = len;
+            unsigned char* result = static_cast<unsigned char*>(malloc(len));
+            if (result) {
+                std::memcpy(result, wkbstring.data(), len);
+                *size = len;
+            }
             return result;
         });
     }
@@ -4454,12 +4468,18 @@ extern "C" {
         return execute(extHandle, [&]() {
             std::ostringstream os(std::ios_base::binary);
             writer->writeHEX(*geom, os);
-            std::string wkbstring(os.str());
+#if __cplusplus >= 202002L
+            const std::string_view wkbstring = os.view();
+#else
+            const std::string& wkbstring = os.str();
+#endif
             const std::size_t len = wkbstring.length();
 
-            unsigned char* result = (unsigned char*) malloc(len);
-            std::memcpy(result, wkbstring.c_str(), len);
-            *size = len;
+            unsigned char* result = static_cast<unsigned char*>(malloc(len));
+            if (result) {
+                std::memcpy(result, wkbstring.data(), len);
+                *size = len;
+            }
             return result;
         });
     }
