@@ -16,11 +16,14 @@
  *
  **********************************************************************/
 
+#include <geos/geom/CircularArc.h>
 #include <geos/geom/CoordinateSequence.h>
 #include <geos/geom/Geometry.h>
 #include <geos/geom/LineSegment.h>
+#include <geos/algorithm/CircularArcs.h>
 #include <geos/algorithm/Distance.h>
 #include <geos/operation/distance/FacetSequence.h>
+#include <geos/util/IllegalArgumentException.h>
 
 #include <memory>
 
@@ -29,11 +32,14 @@ using namespace geos::operation::distance;
 using namespace geos::algorithm;
 
 
-FacetSequence::FacetSequence(const CoordinateSequence* p_pts, std::size_t p_start, std::size_t p_end)
+FacetSequence::FacetSequence(const CoordinateSequence* p_pts, bool p_isCurved, std::size_t p_start, std::size_t p_end)
     : pts(p_pts)
     , start(p_start)
     , end(p_end)
+    , curved(p_isCurved)
 {
+    if (isCurved() && (size() < 2 || size() % 2 == 0)) {
+        throw util::IllegalArgumentException("Curved FacetSequence must have an odd number of vertices."); }
     computeEnvelope();
 }
 
@@ -41,6 +47,12 @@ size_t
 FacetSequence::size() const
 {
     return end - start;
+}
+
+bool
+FacetSequence::isCurved() const
+{
+    return curved;
 }
 
 bool
@@ -52,24 +64,64 @@ FacetSequence::isPoint() const
 double
 FacetSequence::distance(const FacetSequence& facetSeq) const
 {
-    bool isPointThis = isPoint();
-    bool isPointOther = facetSeq.isPoint();
+    return nearestLocations(facetSeq, nullptr);
+}
+
+double
+FacetSequence::nearestLocations(const FacetSequence& facetSeq, std::vector<CoordinateXY>* locs) const
+{
+    const bool isCurvedThis = isCurved();
+    const bool isCurvedOther = facetSeq.isCurved();
+    const bool isPointThis = isPoint();
+    const bool isPointOther = facetSeq.isPoint();
 
     if (isPointThis && isPointOther) {
-        const Coordinate& pt = pts->getAt(start);
-        const Coordinate& seqPt = facetSeq.pts->getAt(facetSeq.start);
-        return pt.distance(seqPt);
+        const CoordinateXY& pt = pts->getAt<CoordinateXY>(start);
+        const CoordinateXY& seqPt = facetSeq.pts->getAt<CoordinateXY>(facetSeq.start);
+        double d = pt.distance(seqPt);
+        if (locs) {
+            updateNearestLocations(pt, seqPt, locs);
+        }
+        return d;
     }
     else if (isPointThis) {
-        const Coordinate& pt = pts->getAt(start);
-        return computeDistancePointLine(pt, facetSeq, nullptr);
+        const CoordinateXY& pt = pts->getAt<CoordinateXY>(start);
+        if (isCurvedOther) {
+            return computeDistancePointArc(pt, facetSeq, locs);
+        } else {
+            return computeDistancePointLine(pt, facetSeq, locs);
+        }
     }
     else if (isPointOther) {
-        const Coordinate& seqPt = facetSeq.pts->getAt(facetSeq.start);
-        return computeDistancePointLine(seqPt, *this, nullptr);
+        const CoordinateXY& seqPt = facetSeq.pts->getAt<CoordinateXY>(facetSeq.start);
+        if (isCurvedThis) {
+            double d = computeDistancePointArc(seqPt, *this, locs);
+            if (locs) {
+                std::reverse(locs->begin(), locs->end());
+            }
+            return d;
+        } else {
+            double d = computeDistancePointLine(seqPt, *this, locs);
+            if (locs) {
+                std::reverse(locs->begin(), locs->end());
+            }
+            return d;
+        }
     }
-    else {
-        return computeDistanceLineLine(facetSeq, nullptr);
+    else if (isCurvedThis) {
+        if (isCurvedOther) {
+            return computeDistanceArcArc(facetSeq, locs);
+        } else {
+            return computeDistanceArcLine(facetSeq, locs);
+        }
+    } else if (isCurvedOther) {
+        double d = facetSeq.computeDistanceArcLine(*this, locs);
+        if (locs) {
+            std::reverse(locs->begin(), locs->end());
+        }
+        return d;
+    } else {
+        return computeDistanceLineLine(facetSeq, locs);
     }
 }
 
@@ -78,47 +130,24 @@ FacetSequence::distance(const FacetSequence& facetSeq) const
 * just return the whole mess, since it only ends up holding two
 * locations.
 */
-std::vector<Coordinate>
-FacetSequence::nearestLocations(const FacetSequence& facetSeq)  const
+std::vector<CoordinateXY>
+FacetSequence::nearestLocations(const FacetSequence& facetSeq) const
 {
-    bool isPointThis = isPoint();
-    bool isPointOther = facetSeq.isPoint();
-    std::vector<Coordinate> locs;
-    if (isPointThis && isPointOther) {
-        const Coordinate& pt = pts->getAt(start);
-        const Coordinate& seqPt = facetSeq.pts->getAt(facetSeq.start);
-        locs.clear();
-        locs.push_back(pt);
-        locs.push_back(seqPt);
-    }
-    else if (isPointThis) {
-        const Coordinate& pt = pts->getAt(start);
-        computeDistancePointLine(pt, facetSeq, &locs);
-    }
-    else if (isPointOther) {
-        const Coordinate& seqPt = facetSeq.pts->getAt(facetSeq.start);
-        computeDistancePointLine(seqPt, *this, &locs);
-        // unflip the locations
-        Coordinate tmp = locs[0];
-        locs[0] = locs[1];
-        locs[1] = tmp;
-    }
-    else {
-        computeDistanceLineLine(facetSeq, &locs);
-    }
+    std::vector<CoordinateXY> locs;
+    nearestLocations(facetSeq, &locs);
     return locs;
 }
 
 double
-FacetSequence::computeDistancePointLine(const Coordinate& pt,
+FacetSequence::computeDistancePointLine(const CoordinateXY& pt,
                                         const FacetSequence& facetSeq,
-                                        std::vector<Coordinate> *locs) const
+                                        std::vector<CoordinateXY> *locs)
 {
     double minDistance = DoubleInfinity;
 
     for (std::size_t i = facetSeq.start; i < facetSeq.end - 1; i++) {
-        const Coordinate& q0 = facetSeq.pts->getAt(i);
-        const Coordinate& q1 = facetSeq.pts->getAt(i + 1);
+        const CoordinateXY& q0 = facetSeq.pts->getAt<CoordinateXY>(i);
+        const CoordinateXY& q1 = facetSeq.pts->getAt<CoordinateXY>(i + 1);
         double dist = Distance::pointToSegment(pt, q0, q1);
         if (dist < minDistance || (locs != nullptr && locs->empty())) {
             minDistance = dist;
@@ -134,28 +163,140 @@ FacetSequence::computeDistancePointLine(const Coordinate& pt,
     return minDistance;
 }
 
-void
-FacetSequence::updateNearestLocationsPointLine(
-    const Coordinate& pt, const Coordinate& q0, const Coordinate &q1,
-    std::vector<Coordinate> *locs) const
+double
+FacetSequence::computeDistancePointArc(const CoordinateXY& pt,
+                                       const FacetSequence& facetSeq,
+                                       std::vector<CoordinateXY>* locs)
 {
-    LineSegment seg(q0, q1);
-    Coordinate segClosestPoint;
-    seg.closestPoint(pt, segClosestPoint);
-    locs->clear();
-    locs->push_back(pt);
-    locs->push_back(segClosestPoint);
-    return;
+    double minDistance = DoubleInfinity;
+
+    for (std::size_t i = facetSeq.start; i < facetSeq.end - 2; i+= 2) {
+        CircularArc arc(*facetSeq.pts, i);
+        CoordinateXY closestPt = arc.closestPoint(pt);
+        const double dist = pt.distance(closestPt);
+
+        if (dist < minDistance) {
+            minDistance = dist;
+            updateNearestLocations(pt, closestPt, locs);
+
+            if (minDistance <= 0.0) {
+                return minDistance;
+            }
+        }
+    }
+
+    return minDistance;
 }
 
 double
-FacetSequence::computeDistanceLineLine(const FacetSequence& facetSeq, std::vector<Coordinate> *locs) const
+FacetSequence::computeDistanceArcLine(const FacetSequence& facetSeq, std::vector<CoordinateXY>* locs) const
+{
+    double minDistance = DoubleInfinity;
+    const Envelope* lineEnv1 = facetSeq.getEnvelope();
+
+    // brute force approach!
+    for (std::size_t i = start; i < end - 2; i+= 2) {
+        CircularArc arc(*pts, i);
+        const Envelope arcEnv = arc.getEnvelope();
+
+        if (arcEnv.distanceSquared(*lineEnv1) > minDistance*minDistance) {
+            continue;
+        }
+
+        for(std::size_t j = facetSeq.start; j < facetSeq.end - 1; j++) {
+            const CoordinateXY& q0 = facetSeq.pts->getAt<CoordinateXY>(j);
+            const CoordinateXY& q1 = facetSeq.pts->getAt<CoordinateXY>(j+1);
+
+            Envelope segEnv(q0, q1);
+
+            if (arcEnv.distanceSquared(segEnv) > minDistance*minDistance) {
+                continue;
+            }
+
+            const auto closestPts = arc.closestPoints(q0, q1);
+            const double dist = closestPts[0].distance(closestPts[1]);
+            if(dist < minDistance) {
+                minDistance = dist;
+                updateNearestLocations(closestPts[0], closestPts[1], locs);
+            }
+
+            if(minDistance <= 0) {
+                return minDistance;
+            }
+        }
+    }
+
+    return minDistance;
+}
+
+double
+FacetSequence::computeDistanceArcArc(const FacetSequence& facetSeq, std::vector<CoordinateXY>* locs) const
+{
+    double minDistance = DoubleInfinity;
+
+    for(std::size_t i = start; i < end - 2; i += 2) {
+        CircularArc arc0(*pts, i);
+
+        Envelope pEnv = arc0.getEnvelope();
+        if (pEnv.distanceSquared(*facetSeq.getEnvelope()) > minDistance*minDistance) {
+            continue;
+        }
+
+        for(std::size_t j = facetSeq.start; j < facetSeq.end - 2; j += 2) {
+            CircularArc arc1(*facetSeq.pts, j);
+
+            Envelope qEnv = arc1.getEnvelope();
+            if (pEnv.distanceSquared(qEnv) > minDistance*minDistance) {
+                continue;
+            }
+
+            const auto closestPoints = arc0.closestPoints(arc1);
+            const double dist = closestPoints[0].distance(closestPoints[1]);
+
+            if(dist <= minDistance) {
+                minDistance = dist;
+                updateNearestLocations(closestPoints[0], closestPoints[1], locs);
+
+                if(minDistance <= 0.0) {
+                    return minDistance;
+                }
+            }
+        }
+    }
+
+    return minDistance;
+
+}
+
+void
+FacetSequence::updateNearestLocations(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1, std::vector<geom::CoordinateXY> *locs)
+{
+    if (!locs) {
+        return;
+    }
+
+    locs->clear();
+    locs->push_back(p0);
+    locs->push_back(p1);
+}
+
+void
+FacetSequence::updateNearestLocationsPointLine(
+    const CoordinateXY& pt, const CoordinateXY& q0, const CoordinateXY& q1,
+    std::vector<CoordinateXY> *locs)
+{
+    CoordinateXY segClosestPoint = LineSegment::closestPoint(q0, q1, pt);
+    updateNearestLocations(pt, segClosestPoint, locs);
+}
+
+double
+FacetSequence::computeDistanceLineLine(const FacetSequence& facetSeq, std::vector<CoordinateXY>* locs) const
 {
     double minDistance = DoubleInfinity;
 
     for(std::size_t i = start; i < end - 1; i++) {
-        const Coordinate& p0 = pts->getAt(i);
-        const Coordinate& p1 = pts->getAt(i + 1);
+        const CoordinateXY& p0 = pts->getAt<CoordinateXY>(i);
+        const CoordinateXY& p1 = pts->getAt<CoordinateXY>(i + 1);
 
         // Avoid calculating distance from zero-length segment
         if (p0 == p1)
@@ -167,8 +308,8 @@ FacetSequence::computeDistanceLineLine(const FacetSequence& facetSeq, std::vecto
         }
 
         for(std::size_t j = facetSeq.start; j < facetSeq.end - 1; j++) {
-            const Coordinate& q0 = facetSeq.pts->getAt(j);
-            const Coordinate& q1 = facetSeq.pts->getAt(j + 1);
+            const CoordinateXY& q0 = facetSeq.pts->getAt<CoordinateXY>(j);
+            const CoordinateXY& q1 = facetSeq.pts->getAt<CoordinateXY>(j + 1);
 
             // Avoid calculating distance to zero-length segment
             if (q0 == q1)
@@ -195,26 +336,30 @@ FacetSequence::computeDistanceLineLine(const FacetSequence& facetSeq, std::vecto
 
 void
 FacetSequence::updateNearestLocationsLineLine(
-    const Coordinate& p0, const Coordinate& p1,
-    const Coordinate& q0, const Coordinate &q1,
-    std::vector<Coordinate> *locs) const
+    const CoordinateXY& p0, const CoordinateXY& p1,
+    const CoordinateXY& q0, const CoordinateXY& q1,
+    std::vector<CoordinateXY> *locs)
 {
-    LineSegment seg0(p0, p1);
-    LineSegment seg1(q0, q1);
-
-    auto closestPts = seg0.closestPoints(seg1);
-
-    locs->clear();
-    locs->push_back(closestPts[0]);
-    locs->push_back(closestPts[1]);
+    const auto closestPts = LineSegment::closestPoints(p0, p1, q0, q1);
+    updateNearestLocations(closestPts[0], closestPts[1], locs);
 }
 
 void
 FacetSequence::computeEnvelope()
 {
     env = Envelope();
-    for(std::size_t i = start; i < end; i++) {
-        env.expandToInclude(pts->getAt(i));
+    if (isCurved()) {
+        for (std::size_t i = start; i+2 < end; i+= 2) {
+            algorithm::CircularArcs::expandEnvelope(
+                env,
+                pts->getAt<CoordinateXY>(i),
+                pts->getAt<CoordinateXY>(i+1),
+                pts->getAt<CoordinateXY>(i+2));
+        }
+    } else {
+        for(std::size_t i = start; i < end; i++) {
+            env.expandToInclude(pts->getAt<CoordinateXY>(i));
+        }
     }
 }
 
@@ -224,10 +369,10 @@ FacetSequence::getEnvelope() const
     return &env;
 }
 
-const Coordinate*
+const CoordinateXY*
 FacetSequence::getCoordinate(std::size_t index) const
 {
-    return &(pts->getAt(start + index));
+    return &(pts->getAt<CoordinateXY>(start + index));
 }
 
 std::size_t
@@ -247,25 +392,61 @@ FacetSequence::nearestLocation(const CoordinateXY& p) const
         // that is a subsequence of a longer CoordinateSequence is correct.
         return CoordinateSequenceLocation(pts, start, pts->getAt(start));
     }
+    if (isCurved()) {
+        return nearestLocationOnCurve(p);
+    }
     return nearestLocationOnLine(p);
 }
 
 CoordinateSequenceLocation
-FacetSequence::nearestLocationOnLine(const CoordinateXY& pt) const
+FacetSequence::nearestLocationOnCurve(const CoordinateXY& queryPt) const
 {
     double minDistance = DoubleInfinity;
     std::size_t index = start;
-    Coordinate nearestPt;
 
-    const Coordinate queryPt(pt);
+    CoordinateXY nearestPt;
+    for (std::size_t i = start; i <= end - 2; i += 2) {
+        CircularArc arc(*pts, i);
+        const CoordinateXY nearPt = arc.closestPoint(queryPt);
+        double dist = nearPt.distanceSquared(queryPt);
+        if (dist < minDistance) {
+            minDistance = dist;
+            nearestPt = nearPt;
+
+            index = i;
+
+            //-- segments are half-open, so 2nd endpoint belongs to next segment
+            //-- except for last segment on non-closed sequence
+            if (dist == 0.0 && queryPt.equals2D(arc.p2())) {
+                if (index < pts->size() - 2) {
+                    index += 2;
+                }
+                //-- normalize index for a ring
+                index = normalize(*pts, index);
+            }
+
+            if (minDistance <= 0.0) {
+                break;
+            }
+        }
+    }
+
+    return CoordinateSequenceLocation(pts, index, nearestPt);
+}
+CoordinateSequenceLocation
+FacetSequence::nearestLocationOnLine(const CoordinateXY& queryPt) const
+{
+    double minDistance = DoubleInfinity;
+    std::size_t index = start;
+
+    CoordinateXY nearestPt;
     for (std::size_t i = start; i < end - 1; i++) {
-        const Coordinate& q0 = pts->getAt(i);
-        const Coordinate& q1 = pts->getAt(i + 1);
+        const CoordinateXY& q0 = pts->getAt<CoordinateXY>(i);
+        const CoordinateXY& q1 = pts->getAt<CoordinateXY>(i + 1);
         double dist = Distance::pointToSegment(queryPt, q0, q1);
         if (dist < minDistance) {
             minDistance = dist;
-            LineSegment seg(q0, q1);
-            seg.closestPoint(queryPt, nearestPt);
+            nearestPt = LineSegment::closestPoint(q0, q1, queryPt);
             index = i;
             //-- segments are half-open, so 2nd endpoint belongs to next segment
             //-- except for last segment on non-closed sequence

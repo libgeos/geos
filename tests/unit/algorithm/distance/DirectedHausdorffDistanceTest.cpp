@@ -8,6 +8,7 @@
 
 #include <geos/algorithm/distance/DirectedHausdorffDistance.h>
 #include <geos/algorithm/distance/DiscreteHausdorffDistance.h>
+#include <geos/algorithm/CurveToLineParams.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/CoordinateSequence.h>
 #include <geos/geom/Geometry.h>
@@ -22,6 +23,7 @@
 
 #include "utility.h"
 
+using geos::algorithm::CurveToLineParams;
 using geos::algorithm::distance::DirectedHausdorffDistance;
 using geos::algorithm::distance::DiscreteHausdorffDistance;
 using geos::geom::CoordinateXY;
@@ -44,6 +46,47 @@ struct test_directedhausdorffdistance_data {
     read(const std::string& wkt) const
     {
         return reader.read(wkt);
+    }
+
+    double checkCurveDistanceAgainstLinearized(const std::string& wkt1, const std::string& wkt2) const
+    {
+        auto g1 = reader.read(wkt1);
+        auto g2 = reader.read(wkt2);
+        constexpr double tol = 1e-4;
+
+        CurveToLineParams params;
+        params.setMaxDeviation(tol);
+
+        const double dist = DirectedHausdorffDistance::distance(*g1, *g2);
+
+#if 0
+        const auto pts = DirectedHausdorffDistance::distancePoints(*g1, *g2);
+
+        std::cout << "const g1 = fromWKT(\"" << g1->toString() << "\");" << std::endl;
+        std::cout << "const g2 = fromWKT(\"" << g2->toString() << "\");" << std::endl;
+        std::cout << "const line1 = fromWKT(\"LINESTRING (" << (*pts)[0] << ", " << (*pts)[1] << ")\");" << std::endl;
+#endif
+
+        if (g1->hasCurvedComponents()) {
+            g1 = g1->getLinearized(params);
+        }
+        if (g2->hasCurvedComponents()) {
+            g2 = g2->getLinearized(params);
+        }
+
+        double linDist = DirectedHausdorffDistance::distance(*g1, *g2);
+#if 0
+        const auto linPts = DirectedHausdorffDistance::distancePoints(*g1, *g2);
+
+        std::cout << "const g1lin = fromWKT(\"" << g1->toString() << "\");" << std::endl;
+        std::cout << "const g2lin = fromWKT(\"" << g2->toString() << "\");" << std::endl;
+        std::cout << "const line2 = fromWKT(\"LINESTRING (" << (*linPts)[0] << ", " << (*linPts)[1] << ")\");" << std::endl;
+#endif
+
+        ensure_equals("distance between curved geometries should be ~= that of the linearized versions",
+            dist, linDist, tol);
+
+        return dist;
     }
 
     void
@@ -626,5 +669,69 @@ void object::test<38>()
     checkFullyWithinDistance(a, b, 3, true);
 }
 
+template<>
+template<>
+void object::test<39>()
+{
+    set_test_name("CircularString/LineString");
+    // DHD point in arc interior and segment interior
+
+    std::string a = "CIRCULARSTRING (-5 0, 0 5, 0 -5)";
+    std::string b = "LINESTRING (-8 -2, -2 -6)";
+
+    double d = checkCurveDistanceAgainstLinearized(a, b);
+    checkFullyWithinDistance(a, b, d - 1e-3, false);
+    checkFullyWithinDistance(a, b, d + 1e-3, true);
+}
+
+template<>
+template<>
+void object::test<40>()
+{
+    set_test_name("CompoundCurve/CompoundCurve");
+    // DHD point in arc interior and arc interior
+
+    checkCurveDistanceAgainstLinearized("COMPOUNDCURVE ((-10 0, -5 0), CIRCULARSTRING (-5 0, 0 5, 4 3))",
+                                        "COMPOUNDCURVE (CIRCULARSTRING (-10 -4, -6 -3, 1 0), (1 0, 0 -4))");
+}
+
+template<>
+template<>
+void object::test<41>()
+{
+    set_test_name("CompoundCurve/CompoundCurve");
+    // DHD points in arc interior and segment interior
+
+    checkCurveDistanceAgainstLinearized("COMPOUNDCURVE((-10 -3, -4 3), CIRCULARSTRING (-4 3, 0 5, 4 3))",
+                                        "COMPOUNDCURVE(CIRCULARSTRING (-10 -5, -8 -2, -5 0), (-5 0, 5 1))");
+}
+
+template<>
+template<>
+void object::test<42>()
+{
+    set_test_name("CurvePolygon not supported for now");
+
+    auto g1 = reader.read("POINT (1 2)");
+    auto g2 = reader.read("CURVEPOLYGON (CIRCULARSTRING (-5 0, 0 5, 5 0, 0 -5, -5 0))");
+
+    ensure_THROW(DirectedHausdorffDistance::distance(*g1, *g2), geos::util::GEOSException);
+    ensure_THROW(DirectedHausdorffDistance::distance(*g2, *g1), geos::util::GEOSException);
+}
+
+template<>
+template<>
+void object::test<43>()
+{
+    set_test_name("CircularString to Polygon with arc bulging outside interior chord");
+
+    // Arc endpoints and the segment joining them are inside the polygon,
+    // but the arc is not contained in the polygon.
+    std::string a = "CIRCULARSTRING (-2 1, 0 5, 2 1)";
+    std::string b = "POLYGON ((-10 -10, 10 -10, 10 2, -10 2, -10 -10))";
+
+    checkDistance(a, b, 3.0);
+    checkCurveDistanceAgainstLinearized(a, b);
+}
 
 } // namespace tut

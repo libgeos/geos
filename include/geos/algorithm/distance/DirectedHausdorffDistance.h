@@ -5,6 +5,7 @@
  *
  * Copyright (C) 2026 Martin Davis
  * Copyright (C) 2026 Jeroen Bloemscheer
+ * Copyright (C) 2026 ISciences, LLC
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU Lesser General Public Licence as published
@@ -20,11 +21,17 @@
 #pragma once
 
 #include <geos/export.h>
+#include <geos/algorithm/CircularArcs.h>
 #include <geos/geom/Coordinate.h>
+#include <geos/geom/CircularArc.h>
+#include <geos/geom/CoordinateSequence.h>
 
 #include <array>
 #include <memory>
 #include <optional>
+#include <queue>
+#include <variant>
+
 
 #ifdef _MSC_VER
 #pragma warning(push)
@@ -267,11 +274,123 @@ public:
 
 private:
     class TargetDistance;
-    friend class DHDSegment;
+
+    class DHDSegment {
+    public:
+
+    static DHDSegment create(const geom::CircularArc& seq, TargetDistance& dist);
+
+    static DHDSegment create(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1, TargetDistance& dist);
+
+    static DHDSegment create(const DHDSegment& prevSeg, const geom::CoordinateXY& p1, TargetDistance& dist);
+
+    const geom::CoordinateXY& p0() const {
+        if (isCurved()) {
+            return getArc().p0();
+        }
+
+        return std::get<std::array<geom::CoordinateXY, 2>>(m_pts).front();
+    }
+
+    const geom::CoordinateXY& p1() const {
+        if (isCurved()) {
+            return getArc().p2();
+        }
+
+        return std::get<std::array<geom::CoordinateXY, 2>>(m_pts).back();
+    }
+
+    const geom::CoordinateXY& getEndpoint(int index) const
+    {
+        return index == 0 ? p0() : p1();
+    }
+
+    bool isCurved() const {
+        return std::holds_alternative<geom::CircularArc>(m_pts);
+    }
+
+    const geom::CircularArc& getArc() const {
+        return std::get<geom::CircularArc>(m_pts);
+    }
+
+    double getLength() const
+    {
+        if (isCurved()) {
+            return getArc().getLength();
+        }
+
+        return p0().distance(p1());
+    }
+
+    double getMaxDistance() const
+    {
+        return maxDistance;
+    }
+
+    double getMaxDistanceBound() const
+    {
+        return maxDistanceBound;
+    }
+
+    DirectedHausdorffDistance::PointPair getMaxDistPts() const;
+
+    std::array<DHDSegment, 2> bisect(DirectedHausdorffDistance::TargetDistance& dist) const;
+
+    bool operator<(const DHDSegment& other) const
+    {
+        // priority_queue is a max-heap: larger bound first
+        return maxDistanceBound < other.maxDistanceBound;
+    }
+
+    std::string toString() const {
+        if (isCurved()) {
+            return getArc().toString();
+        }
+
+        return std::string("LINESTRING(") + p0().toString() + ", " + p1().toString() + ")";
+    }
+
+    private:
+        DHDSegment(const geom::CoordinateXY& p0_, const geom::CoordinateXY& p1_);
+
+        DHDSegment(const geom::CoordinateXY& p0_, const geom::CoordinateXY& nearPt0_,
+               const geom::CoordinateXY& p1_, const geom::CoordinateXY& nearPt1_);
+
+        explicit DHDSegment(const geom::CircularArc& arc);
+
+        explicit DHDSegment(const geom::CircularArc& arc, const geom::CoordinateXY& nearPt0_, const geom::CoordinateXY& nearPt1_);
+
+        void init(const TargetDistance& dist);
+        void init(const geom::CoordinateXY& nearest0, const TargetDistance& dist);
+        void computeMaxDistances();
+
+        std::variant<
+            geom::CircularArc,
+            std::array<geom::CoordinateXY, 2>> m_pts;
+
+        geom::CoordinateXY nearPt0;
+        geom::CoordinateXY nearPt1;
+
+        double maxDistanceBound;
+        double maxDistance;
+    };
+
+    std::priority_queue<DHDSegment> createSegQueue(const geom::Geometry& geom) const;
+    void addArcs(const std::vector<geom::CircularArc>& arcs, std::priority_queue<DHDSegment>& segQueue) const;
+    void addSegments(const geom::CoordinateSequence& seq, std::priority_queue<DHDSegment>& segQ) const;
+    void addNonInterior(const DHDSegment& segment, std::priority_queue<DHDSegment>& segQueue) const;
+
+    /** Tests if a segment is fully in the interior of the target geometry polygons (if any)
+     *
+     * @param segment
+     * @return
+     */
+    bool isInterior(const DHDSegment& segment) const;
 
     static double pairDistance(const std::optional<PointPair>& pts);
     static PointPair pair(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1);
     static double computeTolerance(const geom::Geometry& geom);
+
     static bool isBeyond(
         const geom::Envelope& envA, const geom::Envelope& envB, double maxDistance);
     static bool isValidLimit(double limit);
