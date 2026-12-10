@@ -275,6 +275,16 @@ void object::test<12>
         "CIRCULARSTRING (100 160, 90 190, 100 220, 109.7594383790319 224.43870865546864, 120 227.6135582092915, 150.70007323113106 229.3238307529279, 180 220, 190 190, 180 160, 150.70007323113106 150.6761692470721, 120 152.3864417907085, 109.7594383790319 155.56129134453136, 100 160)");
 }
 
+template<>
+template<>
+void object::test<13>()
+{
+    set_test_name("Polygon with repeated point in shell");
+    // https://github.com/libgeos/geos/issues/1628
+
+    runTest("POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0, 0 0))", "POLYGON ((0 0, 0 0, 0 1, 1 1, 1 0, 0 0))");
+}
+
 
 } // namespace tut
 

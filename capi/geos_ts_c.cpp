@@ -1601,13 +1601,10 @@ extern "C" {
 
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
-            std::string hexstring(reinterpret_cast<const char*>(hex), size);
+            std::string_view hexstring(reinterpret_cast<const char*>(hex), size);
             WKBReader r(*(static_cast<GeometryFactory const*>(handle->geomFactory)));
-            std::istringstream is(std::ios_base::binary);
-            is.str(hexstring);
-            is.seekg(0, std::ios::beg); // rewind reader pointer
 
-            auto g = r.readHEX(is);
+            auto g = r.readHEX(hexstring);
             return g.release();
         });
     }
@@ -4406,12 +4403,9 @@ extern "C" {
     GEOSWKBReader_readHEX_r(GEOSContextHandle_t extHandle, WKBReader* reader, const unsigned char* hex, std::size_t size)
     {
         return execute(extHandle, [&]() {
-            std::string hexstring(reinterpret_cast<const char*>(hex), size);
-            std::istringstream is(std::ios_base::binary);
-            is.str(hexstring);
-            is.seekg(0, std::ios::beg); // rewind reader pointer
+            std::string_view hexstring(reinterpret_cast<const char*>(hex), size);
 
-            return reader->readHEX(is).release();
+            return reader->readHEX(hexstring).release();
         });
     }
 

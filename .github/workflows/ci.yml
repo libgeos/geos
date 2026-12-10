@@ -31,8 +31,6 @@ env:
 jobs:
   linux:
     name: 'Linux'
-    env:
-      GEOS_INSTALL: ${{ github.workspace }}/inst
     strategy:
       fail-fast: false
       matrix:
@@ -189,8 +187,11 @@ jobs:
           packages: clang-22 valgrind
           os: ubuntu-26.04
 
-
     runs-on: ${{ matrix.ci.os }}
+    env:
+      CC: ${{ matrix.ci.c_compiler }}
+      CXX: ${{ matrix.ci.cxx_compiler }}
+
     steps:
 
     - name: 'Install Dependencies'
@@ -229,9 +230,7 @@ jobs:
           -D CMAKE_BUILD_TYPE=${{ matrix.ci.build_type }} \
           -D BUILD_SHARED_LIBS=${{ matrix.ci.library_type == 'shared' && 'ON' || 'OFF' }} \
           -D CMAKE_C_COMPILER=${{ matrix.ci.c_compiler }} \
-          -D CMAKE_CXX_COMPILER=${{ matrix.ci.cxx_compiler }} \
-          -D CMAKE_CXX_STANDARD=${{ matrix.ci.cxxstd }} \
-          -D CMAKE_INSTALL_PREFIX=$GEOS_INSTALL \
+          -D CMAKE_INSTALL_PREFIX=${{ github.workspace }}/inst \
           -D BUILD_DOCUMENTATION=YES \
           -D USE_CCACHE=ON \
           -S . -B build
@@ -251,6 +250,18 @@ jobs:
 
     - name: Install
       run: cmake --install build
+
+    - name: Post-install test with CMake
+      if: matrix.ci.build_type != 'ASAN'
+      run: tests/postinstall/test_cmake.sh ${{ github.workspace }}/inst ${{ matrix.ci.library_type }}
+
+    - name: Post-install test with pkg-config
+      if: matrix.ci.build_type != 'ASAN'
+      run: tests/postinstall/test_pkg-config.sh ${{ github.workspace }}/inst ${{ matrix.ci.library_type }}
+
+    - name: Post-install test with geos-config
+      if: matrix.ci.build_type != 'ASAN'
+      run: tests/postinstall/test_geos-config.sh ${{ github.workspace }}/inst ${{ matrix.ci.library_type }}
 
     # Run the all-unit-tests under
     # the memory checker when we have Debug symbols
@@ -287,8 +298,6 @@ jobs:
 
   windows-mingw:
     name: 'Windows (mingw-w64, x86_64, windows-2022)'
-    env:
-      GEOS_INSTALL: ${{ github.workspace }}\inst
     runs-on: windows-2022
     defaults:
       run:
@@ -305,21 +314,21 @@ jobs:
     - name: 'Setup'
       uses: msys2/setup-msys2@v2
       with:
-        msystem: MINGW64
+        msystem: UCRT64
         update: true
         install:  >-
           make
-          mingw-w64-x86_64-ccache
-          mingw-w64-x86_64-cmake
-          mingw-w64-x86_64-gcc
+          mingw-w64-ucrt-x86_64-ccache
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-gcc
 
     - name: Retrieve build cache
       uses: actions/cache/restore@v6.1.0
       id: restore-cache
       with:
         path: .ccache
-        key: windows-mingw-${{ matrix.build_type}}-${{ matrix.library_type}}-${{ github.ref_name }}-${{ github.run_id }}
-        restore-keys: windows-mingw-${{ matrix.build_type}}-${{ matrix.library_type}}
+        key: windows-mingw-w64-ucrt-x86_64-${{ matrix.build_type}}-${{ matrix.library_type}}-${{ github.ref_name }}-${{ github.run_id }}
+        restore-keys: windows-mingw-w64-ucrt-x86_64-${{ matrix.build_type}}-${{ matrix.library_type}}
 
     - name: 'Build'
       env:
@@ -329,7 +338,7 @@ jobs:
           -G "MSYS Makefiles" \
           -D CMAKE_BUILD_TYPE=${{ matrix.build_type}} \
           -D BUILD_SHARED_LIBS=${{ matrix.library_type == 'shared' && 'ON' || 'OFF' }} \
-          -D CMAKE_INSTALL_PREFIX=$GEOS_INSTALL \
+          -D CMAKE_INSTALL_PREFIX="${{ github.workspace }}\inst" \
           -D USE_CCACHE=ON \
           -S . -B build
         cmake --build build -j 4
@@ -348,27 +357,35 @@ jobs:
     - name: Install
       run: cmake --install build
 
+    - name: Post-install test with CMake
+      run: tests/postinstall/test_cmake.sh "${{ github.workspace }}\inst" ${{ matrix.library_type }}
+
+    - name: Post-install test with pkg-config
+      run: tests/postinstall/test_pkg-config.sh "${{ github.workspace }}\inst" ${{ matrix.library_type }}
+
+    - name: Post-install test with geos-config
+      run: tests/postinstall/test_geos-config.sh "${{ github.workspace }}\inst" ${{ matrix.library_type }}
+
   windows-msvc-msbuild:
     name: Windows (MSVC MSBuild)
-    env:
-      GEOS_INSTALL: ${{ github.workspace }}\inst
-    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         include:
           - os: windows-2022
             generator: Visual Studio 17 2022
             arch: x64
+            build_type: Debug
             library_type: shared
           - os: windows-11-vs2026-arm
             generator: Visual Studio 18 2026
             arch: arm64
+            build_type: Release
             library_type: static
-  
+    runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v7.0.1
 
-    # ccache not supported for this generator and/or Debug
+    # ccache not supported for Visual Studio generators and/or Debug
 
     - name: 'Build'
       shell: cmd
@@ -376,38 +393,47 @@ jobs:
         cmake --log-level VERBOSE ^
           -G "${{ matrix.generator }}" ^
           -A ${{ matrix.arch }} ^
-          -D CMAKE_BUILD_TYPE=Debug ^
-          -D CMAKE_INSTALL_PREFIX=%GEOS_INSTALL% ^
+          -D CMAKE_INSTALL_PREFIX=${{ github.workspace }}\inst ^
           -D CMAKE_CXX_STANDARD=17 ^
           -D BUILD_SHARED_LIBS=${{ matrix.library_type == 'shared' && 'ON' || 'OFF' }} ^
           -S . -B build
         IF %ERRORLEVEL% NEQ 0 exit /B 1
-        cmake --build build --config Debug -j 4 -- /p:CL_MPcount=4
+        cmake --build build --config ${{ matrix.build_type }} -j 4 -- /p:CL_MPcount=4
 
     - name: 'Test'
       working-directory: build
-      run: ctest --output-on-failure -C Debug
+      run: ctest --output-on-failure -C ${{ matrix.build_type }}
 
     - name: Install
-      run: cmake --install build --config Debug
+      run: cmake --install build --config ${{ matrix.build_type }}
+
+    - name: Post-install test with CMake
+      shell: cmd
+      env:
+        CMAKE_GENERATOR: ${{ matrix.generator }}
+        CMAKE_BUILD_TYPE: ${{ matrix.build_type }}
+        platform: ${{ matrix.arch }}
+        VCPKG_ROOT: C:\vcpkg
+      run: tests\postinstall\test_cmake.bat ${{ github.workspace }}\inst ${{ matrix.library_type }}
 
   windows-msvc-ninja:
     name: Windows (MSVC Ninja)
-    env:
-      GEOS_INSTALL: ${{ github.workspace }}\inst
     strategy:
       fail-fast: false
       matrix:
         ci:
         - os: windows-2022
+          build_type: MinSizeRel
           library_type: shared
           cxxstd: 20
           arch: x64
         - os: windows-2025
+          build_type: RelWithDebInfo
           library_type: static
           cxxstd: 20
           arch: x64
         - os: windows-11-arm
+          build_type: Release
           library_type: shared
           cxxstd: 20
           arch: arm64
@@ -422,8 +448,8 @@ jobs:
       id: restore-cache
       with:
         path: .ccache
-        key: msvc-ninja-${{ matrix.ci.os }}-${{ matrix.ci.library_type}}-${{ matrix.ci.cxxstd }}-${{ matrix.ci.arch }}-${{ github.ref_name }}-${{ github.run_id }}
-        restore-keys: msvc-ninja-${{ matrix.ci.os }}-${{ matrix.ci.library_type}}-${{ matrix.ci.cxxstd }}-${{ matrix.ci.arch }}
+        key: msvc-ninja-${{ matrix.ci.os }}-${{ matrix.ci.build_type}}-${{ matrix.ci.library_type}}-${{ matrix.ci.cxxstd }}-${{ matrix.ci.arch }}-${{ github.ref_name }}-${{ github.run_id }}
+        restore-keys: msvc-ninja-${{ matrix.ci.os }}-${{ matrix.ci.build_type}}-${{ matrix.ci.library_type}}-${{ matrix.ci.cxxstd }}-${{ matrix.ci.arch }}
 
     - name: 'Setup'
       run: choco install ccache ninja
@@ -440,15 +466,14 @@ jobs:
       run: |
         cmake --log-level VERBOSE ^
           -G Ninja ^
-          -D CMAKE_BUILD_TYPE=Release ^
-          -D CMAKE_INSTALL_PREFIX=%GEOS_INSTALL% ^
+          -D CMAKE_BUILD_TYPE=${{ matrix.ci.build_type}} ^
+          -D CMAKE_INSTALL_PREFIX=${{ github.workspace }}\inst ^
           -D BUILD_SHARED_LIBS=${{ matrix.ci.library_type == 'shared' && 'ON' || 'OFF' }} ^
           -D CMAKE_CXX_STANDARD=${{ matrix.ci.cxxstd }} ^
-          -D BUILD_SHARED_LIBS=ON ^
           -D USE_CCACHE=ON ^
           -S . -B build
         IF %ERRORLEVEL% NEQ 0 exit /B 1
-        cmake --build build -j 4
+        cmake --build build --config ${{ matrix.ci.build_type}} -j 4
         IF %ERRORLEVEL% NEQ 0 exit /B 1
         ccache --show-stats --verbose
 
@@ -460,15 +485,22 @@ jobs:
 
     - name: 'Test'
       working-directory: build
-      run: ctest --output-on-failure
+      run: ctest --output-on-failure -C ${{ matrix.ci.build_type}}
 
     - name: Install
-      run: cmake --install build
+      run: cmake --install build --config ${{ matrix.ci.build_type}}
+
+    - name: Post-install test with CMake
+      shell: cmd
+      env:
+        CMAKE_GENERATOR: Ninja
+        CMAKE_BUILD_TYPE: ${{ matrix.ci.build_type}}
+        platform: ${{ matrix.ci.arch }}
+        VCPKG_ROOT: C:\vcpkg
+      run: tests\postinstall\test_cmake.bat ${{ github.workspace }}\inst ${{ matrix.ci.library_type }}
 
   macos:
     name: 'macOS clang'
-    env:
-      GEOS_INSTALL: ${{ github.workspace }}/inst
     strategy:
       fail-fast: false
       matrix:
@@ -493,7 +525,7 @@ jobs:
     steps:
 
     - name: 'Setup'
-      run: brew install ccache
+      run: brew install ccache make
 
     - name: 'Install'
       env:
@@ -521,7 +553,7 @@ jobs:
         cmake --log-level VERBOSE \
           -D CMAKE_BUILD_TYPE=${{ matrix.build_type }} \
           -D BUILD_SHARED_LIBS=${{ matrix.library_type == 'shared' && 'ON' || 'OFF' }} \
-          -D CMAKE_INSTALL_PREFIX=$GEOS_INSTALL \
+          -D CMAKE_INSTALL_PREFIX=${{ github.workspace }}/inst \
           -D CMAKE_CXX_STANDARD=${{ matrix.cxxstd }} \
           -D USE_CCACHE=ON \
           -S . -B build
@@ -540,6 +572,15 @@ jobs:
 
     - name: Install
       run: cmake --install build --config ${{ matrix.build_type }}
+
+    - name: Post-install test with CMake
+      run: tests/postinstall/test_cmake.sh ${{ github.workspace }}/inst ${{ matrix.library_type }}
+
+    - name: Post-install test with pkg-config
+      run: tests/postinstall/test_pkg-config.sh ${{ github.workspace }}/inst ${{ matrix.library_type }}
+
+    - name: Post-install test with geos-config
+      run: tests/postinstall/test_geos-config.sh ${{ github.workspace }}/inst ${{ matrix.library_type }}
 
   freebsd:
     name: FreeBSD
@@ -562,19 +603,24 @@ jobs:
         envs: CCACHE_COMPRESS CCACHE_COMPRESSLEVEL CCACHE_MAXSIZE
         usesh: true
         prepare: |
-          pkg install -y cmake ccache
+          pkg install -y ccache cmake gmake pkgconf
         run: |
           set -e
           export CCACHE_DIR=$PWD/.ccache
           cmake --log-level VERBOSE \
             -D CMAKE_INSTALL_PREFIX=/tmp/inst \
             -D USE_CCACHE=ON \
+            -D BUILD_TESTING=ON \
             -S . -B build
           cmake --build build -j $(nproc)
           ccache --show-stats
           ctest --test-dir build --output-on-failure
           cmake --install build
+          # clean-up to reduce size of cached image
           rm -rf build
+          tests/postinstall/test_cmake.sh /tmp/inst
+          tests/postinstall/test_pkg-config.sh /tmp/inst
+          tests/postinstall/test_geos-config.sh /tmp/inst
           rm -rf /tmp/inst
 
     - name: Save build cache

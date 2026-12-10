@@ -58,6 +58,23 @@ struct test_wkbreader_data {
         wktreader(gf.get())
     {}
 
+    // Checks that both readHEX overloads fail with the given message
+    void
+    testHexParseError(const std::string& hexwkb, const std::string& errstr)
+    {
+        testParseError(hexwkb, errstr);
+
+        std::string exstr;
+        try {
+            GeomPtr g(wkbreader.readHEX(hexwkb));
+            fail("readHEX(std::string) did not throw");
+        }
+        catch(const geos::util::GEOSException& ex) {
+            exstr = ex.what();
+        }
+        ensure_equals("readHEX(std::string) error", exstr, errstr);
+    }
+
     void
     testParseError(const std::string& hexwkb, const std::string& errstr)
     {
@@ -878,6 +895,99 @@ void object::test<38>
     };
 
     ensure_THROW(wkbreader.read(buf.data(), buf.size()), geos::io::ParseException);
+}
+
+template<>
+template<>
+void object::test<39>()
+{
+    set_test_name("readHEX error cases");
+
+    testHexParseError("", "ParseException: Unexpected EOF parsing WKB");
+    testHexParseError("0", "ParseException: Premature end of HEX string");
+    testHexParseError("01010000009A9999999999B93F00000000000006C",
+                      "ParseException: Premature end of HEX string");
+    // A lone trailing character is a premature end, even if not a hex digit
+    testHexParseError("01G", "ParseException: Premature end of HEX string");
+    // An invalid character in a complete pair is reported first
+    testHexParseError("0G1", "ParseException: Invalid HEX char");
+}
+
+template<>
+template<>
+void object::test<40>()
+{
+    set_test_name("readHEX invalid chars");
+
+    const std::string hexes[] = {
+        "G0",
+        "0g",
+        "0x01",
+        "+1",
+        "0101000000 9A9999999999B93F00000000000006C0",
+        "0101000000\n9A9999999999B93F00000000000006C0",
+        "\xC3\xA9",
+        std::string("01\0" "1", 4),
+        "01010000009A9999999999B93F0000000000000@C0"
+    };
+
+    for(const std::string& hex : hexes) {
+        testHexParseError(hex, "ParseException: Invalid HEX char");
+    }
+}
+
+// readHEX(std::istream&) stream position and state
+template<>
+template<>
+void object::test<41>()
+{
+    geos::io::WKBReader reader;
+    const std::string hex = "01010000009A9999999999B93F00000000000006C0";
+
+    // Reads from the current position to the end of the stream
+    {
+        std::stringstream hexin("XXXX" + hex);
+        hexin.seekg(4);
+        GeomPtr g(reader.readHEX(hexin));
+        ensure(g->getGeometryTypeId() == geos::geom::GEOS_POINT);
+        ensure("eof", hexin.eof());
+        ensure("fail", hexin.fail());
+        ensure("bad", !hexin.bad());
+    }
+
+    // Stops after the pair holding an invalid character
+    {
+        std::stringstream hexin("XXXX0102G30405");
+        hexin.seekg(4);
+        ensure_THROW(reader.readHEX(hexin), geos::io::ParseException);
+        ensure("good", hexin.good());
+        ensure_equals(static_cast<long>(hexin.tellg()), 10L);
+    }
+
+    // Consumes everything when the last character is missing
+    {
+        std::stringstream hexin("010");
+        ensure_THROW(reader.readHEX(hexin), geos::io::ParseException);
+        ensure("eof", hexin.eof());
+        ensure("fail", hexin.fail());
+    }
+
+    // Reads nothing from a stream that is not good
+    {
+        std::stringstream hexin(hex);
+        hexin.setstate(std::ios_base::failbit);
+        std::string err;
+        try {
+            reader.readHEX(hexin);
+        }
+        catch(const geos::util::GEOSException& ex) {
+            err = ex.what();
+        }
+        ensure_equals(err, "ParseException: Unexpected EOF parsing WKB");
+        ensure("fail", hexin.fail());
+        hexin.clear();
+        ensure_equals(static_cast<long>(hexin.tellg()), 0L);
+    }
 }
 
 } // namespace tut
