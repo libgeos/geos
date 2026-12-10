@@ -715,6 +715,18 @@ void object::test<34> ()
     checkBufferPolygonEmpty(*geom, 1, true);
 }
 
+template<>
+template<>
+void object::test<35>()
+{
+    // https://github.com/locationtech/jts/issues/1269
+
+    auto geom = wktreader.read("LINESTRING (56 -70, 97 -19, 127 -49, 127 -50)");
+    BufferParameters params;
+    auto buffered = BufferOp::bufferOp(geom.get(), 100, params);
+    ensure_equals(buffered->getGeometryTypeId(), geos::geom::GEOS_POLYGON);
+    ensure_equals(static_cast<const Polygon*>(buffered.get())->getNumInteriorRing(), 0u);
+}
 
 
 } // namespace tut
