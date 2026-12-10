@@ -12,6 +12,7 @@
   - GEOSisSimpleDetail returns locations with input SRID (Sandro Santilli)
   - CircularString: clear cached arcs when coordinates change (Alejandro Pacheco)
   - Faster reading and writing of hex WKB (GH-1600; Parker Loflin, Dan Baston)
+  - Fix mixed-collection difference retaining points on the other geometry's lines (GH-1631, Yucheng Du)
 
 - New things:
   - Expose code revision: GEOS_REVISION, GEOSrevision, geos-config --revision
