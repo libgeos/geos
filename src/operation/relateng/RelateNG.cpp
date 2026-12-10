@@ -59,6 +59,22 @@ namespace relateng {  // geos.operation.relateng
 
 /************************************************************************/
 
+/* private */
+RelateNG::RelateNG(const Geometry *inputA, bool isPrepared, const BoundaryNodeRule &bnRule)
+    : boundaryNodeRule(bnRule)
+    , geomA(inputA, isPrepared, bnRule)
+{
+}
+
+/* private */
+RelateNG::RelateNG(const Geometry *inputA, bool isPrepared)
+    : RelateNG(inputA, isPrepared, BoundaryNodeRule::getBoundaryRuleMod2())
+{
+}
+
+/* public */
+RelateNG::~RelateNG() = default;
+
 /* public static */
 bool
 RelateNG::intersects(const Geometry* a, const Geometry* b)
@@ -665,11 +681,17 @@ RelateNG::computeAtEdges(RelateGeometry& geomB, TopologyComputer& topoComputer)
 void
 RelateNG::computeEdgesAll(std::vector<const SegmentString*>& edgesB, const Envelope* envInt, EdgeSegmentIntersector& intersector)
 {
-    //TODO: find a way to reuse prepared index?
-    std::vector<const SegmentString*> edgesA = geomA.extractSegmentStrings(GEOM_A, envInt);
+    // This handles both single-shot and prepared mode.
+    // In prepared mode the A monotone chains are extracted only once,
+    // and reused for each predicate evaluation.
+    if (edgesAllIntersector == nullptr) {
+        // in prepared mode all A edges are extracted so they are available for different B geoms
+        const Envelope* envExtract = geomA.isPrepared() ? nullptr : envInt;
+        auto edgesA = geomA.extractSegmentStrings(GEOM_A, envExtract);
+        edgesAllIntersector = std::make_unique<EdgeSetIntersector>(edgesA);
+    }
 
-    EdgeSetIntersector edgeInt(edgesA, edgesB, envInt);
-    edgeInt.process(intersector);
+    edgesAllIntersector->process(edgesB, envInt, intersector);
 }
 
 
@@ -678,16 +700,16 @@ void
 RelateNG::computeEdgesMutual(std::vector<const SegmentString*>& edgesB, const Envelope* envInt, EdgeSegmentIntersector& intersector)
 {
     //-- in prepared mode the A edge index is reused
-    if (edgeMutualInt == nullptr) {
+    if (edgeMutualIntersector == nullptr) {
         const Envelope* envExtract = geomA.isPrepared() ? nullptr : envInt;
         std::vector<const SegmentString*> edgesA = geomA.extractSegmentStrings(GEOM_A, envExtract);
-        edgeMutualInt.reset(new MCIndexSegmentSetMutualIntersector(envExtract));
-        edgeMutualInt->setBaseSegments(&edgesA);
+        edgeMutualIntersector.reset(new MCIndexSegmentSetMutualIntersector(envExtract));
+        edgeMutualIntersector->setBaseSegments(&edgesA);
 
     }
 
-    edgeMutualInt->setSegmentIntersector(&intersector);
-    edgeMutualInt->process(&edgesB);
+    edgeMutualIntersector->setSegmentIntersector(&intersector);
+    edgeMutualIntersector->process(&edgesB);
 }
 
 
