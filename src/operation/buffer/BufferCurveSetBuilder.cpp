@@ -24,10 +24,13 @@
 #include <geos/util/IllegalArgumentException.h>
 #include <geos/util/UnsupportedOperationException.h>
 #include <geos/operation/buffer/BufferCurveSetBuilder.h>
+#include <geos/operation/buffer/BufferBuilder.h>
+#include <geos/operation/buffer/BufferParameters.h>
 #include <geos/operation/valid/RepeatedPointRemover.h>
 #include <geos/geom/CoordinateSequence.h>
 #include <geos/geom/Geometry.h>
 #include <geos/geom/GeometryCollection.h>
+#include <geos/geom/GeometryFactory.h>
 #include <geos/geom/Point.h>
 #include <geos/geom/LinearRing.h>
 #include <geos/geom/LineString.h>
@@ -137,7 +140,7 @@ BufferCurveSetBuilder::add(const Geometry& g)
 
     const Polygon* poly = dynamic_cast<const Polygon*>(&g);
     if(poly) {
-        addPolygon(poly);
+        addPolygon(poly, distance);
         return;
     }
 
@@ -214,7 +217,8 @@ BufferCurveSetBuilder::addLineString(const LineString* line)
      * Singled-sided buffers currently treat rings as if they are lines.
      */
     if (coord->isRing() && ! curveBuilder.getBufferParameters().isSingleSided()) {
-        addLinearRingSides(coord.get(), distance);
+        auto ring = line->getFactory()->createLineString(std::move(coord));
+        addLinearRingSides(*ring, distance);
     }
     else {
         std::vector<std::unique_ptr<CoordinateSequence>> lineList;
@@ -225,16 +229,20 @@ BufferCurveSetBuilder::addLineString(const LineString* line)
 
 /* private */
 void
-BufferCurveSetBuilder::addLinearRingSides(const CoordinateSequence* coord, double p_distance)
+BufferCurveSetBuilder::addLinearRingSides(const LineString& ring, double p_distance)
 {
+    const CoordinateSequence* coord = ring.getCoordinatesRO();
     /*
-     * (f "hole" side will be eroded completely, avoid generating it.
+     * If the "hole" side will be eroded completely, avoid generating it.
      * This prevents hole artifacts (e.g. https://github.com/libgeos/geos/issues/1223)
      */
     //-- distance is assumed positive, due to previous checks
-    Envelope env;
-    coord->expandEnvelope(env);
-    bool isHoleComputed = ! isRingFullyEroded(coord, &env, true, distance);
+    bool isHoleComputed = !isRingFullyEroded(coord, ring.getEnvelopeInternal(), true, p_distance);
+    if (!isHoleComputed && !ring.isSimple()) {
+        // A self-crossing line has no single interior side to omit.
+        addNonSimpleRing(ring, p_distance);
+        return;
+    }
 
     bool isCCW = isRingCCW(coord);
 
@@ -253,15 +261,44 @@ BufferCurveSetBuilder::addLinearRingSides(const CoordinateSequence* coord, doubl
     }
 }
 
+/* private */
+void
+BufferCurveSetBuilder::addNonSimpleRing(const LineString& ring, double bufferDistance)
+{
+    // Each three-vertex line contributes a join and its two incident segments.
+    // Flat ends stay within the adjacent piece, which overlaps the whole segment.
+    const CoordinateSequence& pts = *ring.getCoordinatesRO();
+    const auto* factory = ring.getFactory();
+    BufferParameters params = curveBuilder.getBufferParameters();
+    params.setEndCapStyle(BufferParameters::CAP_FLAT);
+    std::vector<std::unique_ptr<Geometry>> pieces;
+    pieces.reserve(pts.size() - 1);
+    for (std::size_t i = 0, n = pts.size() - 1; i < n; ++i) {
+        auto corner = std::make_unique<CoordinateSequence>(0, pts.hasZ(), pts.hasM());
+        const std::size_t prev = i == 0 ? n - 1 : i - 1;
+        corner->add(pts, prev, prev);
+        corner->add(pts, i, i + 1);
+        auto line = factory->createLineString(std::move(corner));
+        BufferBuilder builder(params);
+        builder.setWorkingPrecisionModel(curveBuilder.getPrecisionModel());
+        pieces.push_back(builder.buffer(line.get(), bufferDistance));
+    }
+
+    auto stroke = factory->buildGeometry(std::move(pieces))->Union();
+    for (std::size_t i = 0; i < stroke->getNumGeometries(); ++i) {
+        addPolygon(detail::down_cast<const Polygon*>(stroke->getGeometryN(i)), 0);
+    }
+}
+
 /*private*/
 void
-BufferCurveSetBuilder::addPolygon(const Polygon* p)
+BufferCurveSetBuilder::addPolygon(const Polygon* p, double bufferDistance)
 {
-    double offsetDistance = distance;
+    double offsetDistance = bufferDistance;
 
     int offsetSide = Position::LEFT;
-    if(distance < 0.0) {
-        offsetDistance = -distance;
+    if(bufferDistance < 0.0) {
+        offsetDistance = -bufferDistance;
         offsetSide = Position::RIGHT;
     }
 
@@ -269,7 +306,7 @@ BufferCurveSetBuilder::addPolygon(const Polygon* p)
 
     // optimization - don't bother computing buffer
     // if the polygon would be completely eroded
-    if(distance < 0.0 && isRingFullyEroded(shell, false, distance)) {
+    if(bufferDistance < 0.0 && isRingFullyEroded(shell, false, bufferDistance)) {
 #if GEOS_DEBUG
         std::cerr << __FUNCTION__ << ": polygon is eroded completely " << std::endl;
 #endif
@@ -286,7 +323,7 @@ BufferCurveSetBuilder::addPolygon(const Polygon* p)
 
     // don't attempt to buffer a polygon
     // with too few distinct vertices
-    if(distance <= 0.0 && shellCoords->size() < 3) {
+    if(bufferDistance <= 0.0 && shellCoords->size() < 3) {
         return;
     }
 
@@ -303,7 +340,7 @@ BufferCurveSetBuilder::addPolygon(const Polygon* p)
 
         // optimization - don't bother computing buffer for this hole
         // if the hole would be completely covered
-        if(distance > 0.0 && isRingFullyEroded(hole, true, distance)) {
+        if(bufferDistance > 0.0 && isRingFullyEroded(hole, true, bufferDistance)) {
             continue;
         }
 

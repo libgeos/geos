@@ -94,6 +94,9 @@ public:
         return bufParams;
     }
 
+    /// Return the working precision used for offset curves.
+    const PrecisionModel* getPrecisionModel() const { return precisionModel; }
+
     /**
      * Tests whether the offset curve for line or point geometries
      * at the given offset distance is empty (does not exist).
