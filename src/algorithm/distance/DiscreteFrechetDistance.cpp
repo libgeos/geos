@@ -243,9 +243,17 @@ DiscreteFrechetDistance::computeCoordinateDistances(
         const CoordinateXY& coord0 = coords0.getAt(i0);
         const CoordinateXY& coord1 = coords1.getAt(j0);
 
+        // If the sequences have different lengths, the diagonal can visit
+        // the same j0 (or i0) several times in a row. Only scan from the
+        // last of these cells: a scan from an earlier one stops at the next
+        // diagonal cell and lowers imin (or jmin), so cells that the next
+        // row (or column) needs would not be computed.
+        bool lastWithJ0 = diagonal[k + 3] != j0;
+        bool lastWithI0 = diagonal[k + 2] != i0;
+
         // Check for shorter distances in this row
         std::size_t i = i0 + 1;
-        for (; i < numCoords0; i++) {
+        for (; lastWithJ0 && i < numCoords0; i++) {
             if (!distances.isValueSet(i, j0)) {
                 double dist = coords0[i].distance(coord1);
                 if (dist < maxDistOnDiag || i < imin) {
@@ -260,12 +268,13 @@ DiscreteFrechetDistance::computeCoordinateDistances(
                 break;
             }
         }
-        imin = i;
+        if (lastWithJ0)
+            imin = i;
         GEOS_CHECK_FOR_INTERRUPTS();
 
         // Check for shorter distances in this column
         std::size_t j = j0 + 1;
-        for (; j < numCoords1; j++) {
+        for (; lastWithI0 && j < numCoords1; j++) {
             if (!distances.isValueSet(i0, j)) {
                 double dist = coord0.distance(coords1[j]);
                 if (dist < maxDistOnDiag || j < jmin)
@@ -280,7 +289,8 @@ DiscreteFrechetDistance::computeCoordinateDistances(
                 break;
             }
         }
-        jmin = j;
+        if (lastWithI0)
+            jmin = j;
         GEOS_CHECK_FOR_INTERRUPTS();
     }
 }
