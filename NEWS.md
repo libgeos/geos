@@ -11,6 +11,7 @@
   - GEOSGridIntersectionFractions: Set cells outside geometry bounding box to zero (GH-1532, Dan Baston)
   - GEOSisSimpleDetail returns locations with input SRID (Sandro Santilli)
   - CircularString: clear cached arcs when coordinates change (Alejandro Pacheco)
+  - Fix invalid buffers when a rounded intersection falls on an adjacent segment (GH-1642)
   - Faster reading and writing of hex WKB (GH-1600; Parker Loflin, Dan Baston)
 
 - New things:
