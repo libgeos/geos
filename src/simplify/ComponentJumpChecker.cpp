@@ -15,6 +15,7 @@
  **********************************************************************/
 
 #include <geos/simplify/ComponentJumpChecker.h>
+#include <geos/simplify/TaggedLineSegment.h>
 #include <geos/simplify/TaggedLineString.h>
 
 #include <geos/algorithm/RayCrossingCounter.h>
@@ -23,6 +24,8 @@
 #include <geos/geom/Envelope.h>
 #include <geos/geom/LineSegment.h>
 #include <geos/util.h>
+
+#include <cassert>
 
 using geos::algorithm::RayCrossingCounter;
 using geos::geom::Coordinate;
@@ -33,6 +36,38 @@ using geos::geom::LineSegment;
 
 namespace geos {
 namespace simplify { // geos::simplify
+
+/*public*/
+ComponentJumpChecker::ComponentJumpChecker(const std::vector<TaggedLineString*>& taggedLines)
+{
+    for (const TaggedLineString* comp : taggedLines) {
+        add(*comp);
+    }
+}
+
+/*public*/
+void
+ComponentJumpChecker::add(const TaggedLineString& comp)
+{
+    Envelope env = componentEnvelope(comp);
+
+    // We need a cast because index wants a non-const,
+    // although it won't change the argument
+    componentIndex.insert(&env, const_cast<TaggedLineString*>(&comp));
+}
+
+/*public*/
+void
+ComponentJumpChecker::remove(const TaggedLineString& comp)
+{
+    Envelope env = componentEnvelope(comp);
+
+    // We need a cast because index wants a non-const,
+    // although it won't change the argument
+    bool removed = componentIndex.remove(&env, const_cast<TaggedLineString*>(&comp));
+    assert(removed);
+    ::geos::ignore_unused_variable_warning(removed);
+}
 
 /**
 * Checks if a line section jumps a component if flattened.
@@ -53,7 +88,10 @@ ComponentJumpChecker::hasJump(
     const LineSegment& seg) const
 {
     Envelope sectionEnv = computeEnvelope(line, start, end);
-    for (TaggedLineString* comp : components) {
+    std::vector<void*> candidates;
+    componentIndex.query(&sectionEnv, candidates);
+    for (void* item : candidates) {
+        const TaggedLineString* comp = static_cast<const TaggedLineString*>(item);
       //-- don't test component against itself
         if (comp == line)
             continue;
@@ -90,7 +128,10 @@ ComponentJumpChecker::hasJump(
     const LineSegment& seg) const
 {
     Envelope sectionEnv = computeEnvelope(seg1, seg2);
-    for (TaggedLineString* comp : components) {
+    std::vector<void*> candidates;
+    componentIndex.query(&sectionEnv, candidates);
+    for (void* item : candidates) {
+        const TaggedLineString* comp = static_cast<const TaggedLineString*>(item);
         //-- don't test component against itself
         if (comp == line)
             continue;
@@ -194,6 +235,20 @@ ComponentJumpChecker::computeEnvelope(
         env.expandToInclude(line->getCoordinate(i));
     }
     return env;
+}
+
+/*private static*/
+Envelope
+ComponentJumpChecker::componentEnvelope(const TaggedLineString& comp)
+{
+    //-- getComponentPoint() is the start of the first result segment, or
+    //-- vertex 1 before the component has result segments
+    const auto& resultSegs = comp.getResultSegments();
+    if (resultSegs.empty()) {
+        const CoordinateSequence* pts = comp.getParentCoordinates();
+        return Envelope(pts->getAt(0), pts->getAt(1));
+    }
+    return Envelope(resultSegs.front()->p0, resultSegs.front()->p1);
 }
 
 

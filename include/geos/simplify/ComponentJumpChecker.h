@@ -17,6 +17,7 @@
 #pragma once
 
 #include <geos/export.h>
+#include <geos/index/quadtree/Quadtree.h>
 #include <vector>
 #include <memory>
 
@@ -38,6 +39,15 @@ namespace geos {
 namespace simplify { // geos::simplify
 
 
+/**
+* Checks if a line section jumps a component if flattened.
+*
+* The components are held in a spatial index, each at the envelope of a
+* segment that has the component's point (TaggedLineString::getComponentPoint)
+* as an endpoint. A component's point moves while the component is simplified,
+* so the caller removes each component before simplifying it and adds it back
+* after.
+*/
 class GEOS_DLL ComponentJumpChecker {
     using Coordinate = geos::geom::Coordinate;
     using Envelope = geos::geom::Envelope;
@@ -45,7 +55,14 @@ class GEOS_DLL ComponentJumpChecker {
 
 private:
 
-    const std::vector<TaggedLineString*>& components;
+    /**
+    * The components, each at the envelope of a segment with its point as an
+    * endpoint. A point alone would be padded to a fixed size in data units,
+    * too coarse for coordinates in degrees; a segment's envelope has extent,
+    * so the Quadtree sizes its cells to the data.
+    * Mutable because Quadtree queries are not const.
+    */
+    mutable index::quadtree::Quadtree componentIndex;
 
     static bool hasJumpAtComponent(
         const Coordinate& compPt,
@@ -78,12 +95,30 @@ private:
         const TaggedLineString* line,
         std::size_t start, std::size_t end);
 
+    static Envelope componentEnvelope(const TaggedLineString& comp);
+
 
 public:
 
-    ComponentJumpChecker(const std::vector<TaggedLineString*>& taggedLines)
-        : components(taggedLines)
-    {}
+    ComponentJumpChecker(const std::vector<TaggedLineString*>& taggedLines);
+
+    /**
+    * Adds a component to the index, at its current point. A component is
+    * added back after it is simplified.
+    *
+    * @param comp a component not in the index
+    */
+    void add(const TaggedLineString& comp);
+
+    /**
+    * Removes a component before it is simplified, since simplifying it moves
+    * its point. A component whose result segments changed since it was added
+    * is not found, and its entry stays in the index; that costs time only,
+    * since hasJump tests each candidate's current point.
+    *
+    * @param comp a component not simplified since it was added
+    */
+    void remove(const TaggedLineString& comp);
 
     bool hasJump(
         const TaggedLineString* line,
