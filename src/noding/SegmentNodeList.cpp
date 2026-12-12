@@ -88,7 +88,9 @@ SegmentNodeList::addCollapsedNodes()
 
     // node the collapses
     for(std::size_t vertexIndex : collapsedVertexIndexes) {
-        add(edge.getCoordinate(vertexIndex), vertexIndex);
+        CoordinateXYZM vertex;
+        edge.getCoordinates()->getAt(vertexIndex, vertex);
+        add(vertex, vertexIndex);
     }
 }
 
