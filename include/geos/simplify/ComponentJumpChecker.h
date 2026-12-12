@@ -113,8 +113,8 @@ public:
     /**
     * Removes a component before it is simplified, since simplifying it moves
     * its point. A component whose result segments changed since it was added
-    * is not found, and its entry stays in the index; that costs time only,
-    * since hasJump tests each candidate's current point.
+    * may not be found, and its entry then stays in the index; that costs
+    * time only, since hasJump tests each candidate's current point.
     *
     * @param comp a component not simplified since it was added
     */
