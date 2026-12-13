@@ -149,7 +149,7 @@ std::vector<std::unique_ptr<LineString>> createPieces(const Path& path, std::siz
 // fixed. Thinned at 0.018 m and left whole, the lines keep about 39 percent of
 // their vertices at TOLERANCE, close to the 38 percent published contours keep;
 // pieces keep more, since every piece keeps its endpoints. The lines never
-// cross: the radial offset peaks at 0.73 m, under half the spacing.
+// cross: the radial offset is at most 0.73 m, under half the spacing.
 std::unique_ptr<Geometry>
 createContours(std::size_t nLines, std::size_t split, const Placement& at)
 {
