@@ -536,7 +536,7 @@ template<>
 template<>
 void object::test<42>()
 {
-    set_test_name("several components at extreme coordinates");
+    set_test_name("simplifies components at extreme coordinates");
 
     checkTPS("MULTILINESTRING ((0 0, 1 1e300, 2 0), (1 1, 1 2, 1 3), (-1e300 -1e300, 0 5, 1e300 1e300), (1e-300 0, 2e-300 0, 3e-300 1e-300))",
         2,

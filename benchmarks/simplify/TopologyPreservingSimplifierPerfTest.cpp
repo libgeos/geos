@@ -3,6 +3,8 @@
  * GEOS - Geometry Engine Open Source
  * http://geos.osgeo.org
  *
+ * Copyright (C) 2026 Joshua Bixby
+ *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU Lesser General Public Licence as published
  * by the Free Software Foundation.
@@ -46,8 +48,7 @@ using geos::simplify::TopologyPreservingSimplifier;
 
 namespace {
 
-// A simplification tolerance for contours, in metres. Every input is generated
-// in metres and simplified at this tolerance times its scale.
+// A contour simplification tolerance in metres.
 constexpr double TOLERANCE = 0.113;
 
 // Inputs are generated in metres around the origin, then scaled and shifted.
@@ -65,16 +66,13 @@ struct Placement {
 // Offsets as large as UTM coordinates.
 const Placement METRES{1.0, 500000.0, 5000000.0};
 
-// About one metre in degrees of latitude, at a longitude and latitude in the
-// range of real data.
+// About one metre in degrees, near a real longitude and latitude.
 const Placement DEGREES{0.000009, -93.5, 46.0};
 
 using Path = std::vector<CoordinateXY>;
 
-// A closed line around a circle of radius r, shaped like a contour: the radius
-// wanders by 8 waves 2 to 40 m long with a combined RMS of 0.18 m, plus 0.01 m
-// of noise, and vertex steps are log-normal around 0.45 m. Each wave has a
-// whole number of cycles around the circle, so the line closes smoothly.
+// A closed, contour-like line around a circle of radius r. Each wave has
+// whole cycles around the circle, so the line closes smoothly.
 Path createContourRing(double r, std::mt19937& rng)
 {
     const double circumference = 2 * MATH_PI * r;
@@ -88,6 +86,7 @@ Path createContourRing(double r, std::mt19937& rng)
     double k[nWaves];
     double phase[nWaves];
     for (int i = 0; i < nWaves; i++) {
+        // Log-uniform between 2 and 40 m.
         double wavelength = 2.0 * std::pow(20.0, unit(rng));
         double cycles = std::max(1.0, std::round(circumference / wavelength));
         k[i] = 2 * MATH_PI * cycles / circumference;
@@ -108,8 +107,7 @@ Path createContourRing(double r, std::mt19937& rng)
     return ring;
 }
 
-// Thins a path by Douglas-Peucker, as contour production does, so vertices are
-// sparse where a line runs straight.
+// Thins a path as contour production does.
 Path thin(const Path& path, double tolerance)
 {
     const auto& gfact = *GeometryFactory::getDefaultInstance();
@@ -126,8 +124,7 @@ Path thin(const Path& path, double tolerance)
     return result;
 }
 
-// Cuts a path into up to `split` pieces of about equal vertex count. Neighbouring
-// pieces share an endpoint, so the collection stays noded.
+// Neighbouring pieces share an endpoint, so the collection stays noded.
 std::vector<std::unique_ptr<LineString>> createPieces(const Path& path, std::size_t split, const Placement& at)
 {
     const auto& gfact = *GeometryFactory::getDefaultInstance();
@@ -146,12 +143,10 @@ std::vector<std::unique_ptr<LineString>> createPieces(const Path& path, std::siz
     return pieces;
 }
 
-// Nested closed lines 1.5 m apart, shaped like contours and each cut into
-// `split` pieces, so the component count grows while the vertex count stays
-// fixed. Thinned at 0.018 m and left whole, the lines keep about 39 percent of
-// their vertices at TOLERANCE, close to the 38 percent published contours keep;
-// pieces keep more, since every piece keeps its endpoints. The lines never
-// cross: the radial offset is at most 0.73 m, under half the spacing.
+// Nested contour-like lines 1.5 m apart, each cut into `split` pieces. Whole
+// lines thinned at 0.018 m keep about 39 percent of their vertices at
+// TOLERANCE, as real contours do. Radial offsets stay at most 0.73 m, under
+// half the spacing, so lines never cross.
 std::unique_ptr<Geometry>
 createContours(std::size_t nLines, std::size_t split, const Placement& at)
 {
@@ -166,8 +161,6 @@ createContours(std::size_t nLines, std::size_t split, const Placement& at)
     return GeometryFactory::getDefaultInstance()->createMultiLineString(std::move(lines));
 }
 
-// A circle of radius r with vertices about 1 m apart and 0.02 m of radial
-// noise, starting at a random angle.
 std::unique_ptr<LinearRing>
 createNoisyRing(double r, std::mt19937& rng, const Placement& at)
 {
@@ -185,9 +178,8 @@ createNoisyRing(double r, std::mt19937& rng, const Placement& at)
     return GeometryFactory::getDefaultInstance()->createLinearRing(std::move(seq));
 }
 
-// Concentric polygons 0.4 m apart, each a shell with one hole and each inside
-// the hole of the next, so rings nest as deep as valid polygons allow. A
-// section's envelope meets the envelope of every ring enclosing it.
+// Each polygon lies in the hole of the next, the deepest nesting valid
+// polygons allow.
 std::unique_ptr<Geometry>
 createAnnuli(std::size_t nPolygons, const Placement& at)
 {

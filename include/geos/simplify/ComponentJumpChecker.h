@@ -42,11 +42,9 @@ namespace simplify { // geos::simplify
 /**
 * Checks if a line section jumps a component if flattened.
 *
-* The components are held in a spatial index, each at the envelope of a
-* segment that has the component's point (TaggedLineString::getComponentPoint)
-* as an endpoint. A component's point moves while the component is simplified,
-* so the caller removes each component before simplifying it and adds it back
-* after.
+* Each component is indexed at a segment with its component point as an
+* endpoint. Simplifying a component moves that point, so the caller removes
+* the component before simplifying it and adds it back after.
 */
 class GEOS_DLL ComponentJumpChecker {
     using Coordinate = geos::geom::Coordinate;
@@ -56,10 +54,8 @@ class GEOS_DLL ComponentJumpChecker {
 private:
 
     /**
-    * The components, each at the envelope of a segment with its point as an
-    * endpoint. A point alone would be padded to a fixed size in data units,
-    * too coarse for coordinates in degrees; a segment's envelope has extent,
-    * so the Quadtree sizes its cells to the data.
+    * Indexed at segments, since the Quadtree pads a point to a fixed size
+    * in data units, too coarse for coordinates in degrees.
     * Mutable because Quadtree queries are not const.
     */
     mutable index::quadtree::Quadtree componentIndex;
@@ -103,18 +99,14 @@ public:
     ComponentJumpChecker(const std::vector<TaggedLineString*>& taggedLines);
 
     /**
-    * Adds a component to the index, at its current point. A component is
-    * added back after it is simplified.
+    * Adds a component at its current point.
     *
     * @param comp a component not in the index
     */
     void add(const TaggedLineString& comp);
 
     /**
-    * Removes a component before it is simplified, since simplifying it moves
-    * its point. A component whose result segments changed since it was added
-    * may not be found, and its entry then stays in the index; that costs
-    * time only, since hasJump tests each candidate's current point.
+    * Removes a component before it is simplified.
     *
     * @param comp a component not simplified since it was added
     */

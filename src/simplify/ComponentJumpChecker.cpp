@@ -65,6 +65,7 @@ ComponentJumpChecker::remove(const TaggedLineString& comp)
     // We need a cast because index wants a non-const,
     // although it won't change the argument
     bool removed = componentIndex.remove(&env, const_cast<TaggedLineString*>(&comp));
+    // A missed entry costs time only: hasJump tests each current point.
     assert(removed);
     ::geos::ignore_unused_variable_warning(removed);
 }
@@ -241,8 +242,7 @@ ComponentJumpChecker::computeEnvelope(
 Envelope
 ComponentJumpChecker::componentEnvelope(const TaggedLineString& comp)
 {
-    //-- getComponentPoint() is the start of the first result segment, or
-    //-- vertex 1 before the component has result segments
+    //-- a segment with getComponentPoint() as an endpoint
     const auto& resultSegs = comp.getResultSegments();
     if (resultSegs.empty()) {
         const CoordinateSequence* pts = comp.getParentCoordinates();
