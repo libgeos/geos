@@ -47,6 +47,7 @@ jobs:
           # gcc 9 and lower are not supported
           # in ubuntu 22.04 and higher
 
+          # This build is also used to test CMake minimum required
         - cxx_compiler: g++-10
           c_compiler: gcc-10
           build_type: Release
@@ -201,17 +202,17 @@ jobs:
         sudo -E apt-get autopurge -y needrestart
         sudo -E apt-get -yq --no-install-suggests --no-install-recommends install doxygen ccache ${{ matrix.ci.packages }}
 
+    - uses: actions/checkout@v7.0.1
+
     - name: Install CMake minimum required
       if: matrix.ci.c_compiler == 'gcc-10'
       run: |
         set -e
-        cmake_minimum_required=3.22.1
+        cmake_minimum_required=$(grep -Po 'cmake_minimum_required\(VERSION \K[0-9.]+' CMakeLists.txt)
         wget -q https://github.com/Kitware/CMake/releases/download/v${cmake_minimum_required}/cmake-${cmake_minimum_required}-linux-x86_64.tar.gz
         mkdir -p $HOME/.local
         tar xf cmake-${cmake_minimum_required}-linux-x86_64.tar.gz --strip-components=1 -C $HOME/.local
         echo "$HOME/.local/bin" >> $GITHUB_PATH
-
-    - uses: actions/checkout@v7.0.1
 
     - name: Retrieve build cache
       uses: actions/cache/restore@v6.1.0
