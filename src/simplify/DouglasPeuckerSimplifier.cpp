@@ -188,6 +188,7 @@ DouglasPeuckerSimplifier::DouglasPeuckerSimplifier(const Geometry* geom)
     :
     inputGeom(geom)
 {
+    util::ensureNoCurvedTypes(geom);
 }
 
 /*public*/
