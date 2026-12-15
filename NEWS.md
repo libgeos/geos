@@ -21,6 +21,7 @@
   - RelateNG: fix crash with on GeometryCollection with empty Polygon (GH-1590, Dan Baston)
   - RelateNG: fix crash with on Polygon with empty hole (GH-1607, Dan Baston)
   - RelateNG: fix "Cannot compute the quadrant" error for certain inputs with repeated points (GH-1603, Dan Baston)
+  - GridIntersection: robustness improvement (GH-1589, GH-1593; Dan Baston and Alejandro Pacheco)
 
 ## Changes in 3.14.1
 2025-10-27
