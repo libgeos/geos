@@ -33,6 +33,24 @@ using geos::geom::CoordinateXY;
 
 namespace geos::operation::grid {
 
+static Envelope
+getDomain(const Envelope& gridExtent, const Envelope& geomExtent)
+{
+    constexpr double PADDED_CELL_SIZE = 1.0;
+    constexpr double PADDED_CELL_RELATIVE_SIZE = 1e-12;
+
+    Envelope padded(gridExtent);
+    padded.expandToInclude(geomExtent);
+
+    const double xmag = std::max(std::abs(padded.getMinX()), std::abs(padded.getMaxX()));
+    const double ymag = std::max(std::abs(padded.getMinY()), std::abs(padded.getMaxY()));
+
+    padded.expandBy(std::max(PADDED_CELL_SIZE, PADDED_CELL_RELATIVE_SIZE * xmag),
+                    std::max(PADDED_CELL_SIZE, PADDED_CELL_RELATIVE_SIZE * ymag));
+
+    return padded;
+}
+
 std::shared_ptr<Matrix<float>>
 GridIntersection::getIntersectionFractions(const Grid<bounded_extent>& raster_grid, const Geometry& g)
 {
@@ -108,8 +126,8 @@ GridIntersection::processingRegion(const Envelope& raster_extent, const Geometry
 }
 
 GridIntersection::GridIntersection(const Grid<bounded_extent>& raster_grid, const Geometry& g, std::shared_ptr<Matrix<float>> cov)
-  : m_geometry_grid{ make_infinite(raster_grid, *g.getEnvelopeInternal()) }
-  , m_results{ cov ? cov : std::make_shared<Matrix<float>>(raster_grid.getNumRows(), raster_grid.getNumCols()) }
+  : m_geometry_grid{ make_infinite(raster_grid, getDomain(raster_grid.getExtent(), *g.getEnvelopeInternal())) }
+  , m_results{ cov ? cov : std::make_shared<Matrix<float>>(raster_grid.getNumRows(),raster_grid.getNumCols()) }
   , m_first_geom{ true }
   , m_areal{ false }
 {
@@ -127,7 +145,7 @@ GridIntersection::GridIntersection(const Grid<bounded_extent>& raster_grid, cons
 }
 
 GridIntersection::GridIntersection(const Grid<bounded_extent>& raster_grid, const Envelope& box, std::shared_ptr<Matrix<float>> cov)
-  : m_geometry_grid{ make_infinite(raster_grid, box) }
+  : m_geometry_grid{ make_infinite(raster_grid, getDomain(raster_grid.getExtent(), box)) }
   , m_results{ cov ? cov : std::make_shared<Matrix<float>>(raster_grid.getNumRows(), raster_grid.getNumCols()) }
 {
     if (!m_geometry_grid.isEmpty()) {
@@ -176,6 +194,10 @@ GridIntersection::processRectangularRing(const Envelope& box, bool exterior_ring
     }
 
     auto ring_grid = getSubgrid(box, m_geometry_grid);
+
+    if (ring_grid.isEmpty()) {
+        return;
+    }
 
     auto row_min = ring_grid.getRow(box.getMaxY());
     auto row_max = ring_grid.getRow(box.getMinY());
@@ -532,7 +554,8 @@ GridIntersection::subdividePolygon(const Grid<bounded_extent>& p_grid, const Geo
 
     const geom::GeometryFactory& gfact = *g.getFactory();
 
-    Grid<infinite_extent> grid = make_infinite(p_grid, *g.getEnvelopeInternal());
+    const auto gridExtent = getDomain(p_grid.getExtent(), *g.getEnvelopeInternal());
+    Grid<infinite_extent> grid = make_infinite(p_grid, gridExtent);
     Matrix<std::unique_ptr<Cell>> cells(grid.getNumRows(), grid.getNumCols());
 
     traverse_polygons(cells, grid, g);
