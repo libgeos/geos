@@ -2,6 +2,7 @@
 // Test Suite for geos::simplify::DouglasPeuckerSimplifierTest
 
 #include <tut/tut.hpp>
+#include <tut/tut_macros.hpp>
 #include <utility.h>
 // geos
 #include <geos/io/WKTReader.h>
@@ -400,6 +401,18 @@ void object::test<24>()
             }
         }
     }
+}
+
+template<>
+template<>
+void object::test<25>()
+{
+    set_test_name("curved types not supported");
+
+    auto geom = wktreader.read("CIRCULARSTRING (0 0, 1 1, 2 0)");
+
+    ensure_THROW(DouglasPeuckerSimplifier::simplify(geom.get(), 1000),
+        geos::util::UnsupportedOperationException);
 }
 
 } // namespace tut
