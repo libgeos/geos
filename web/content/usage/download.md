@@ -22,7 +22,7 @@ Old releases can be downloaded from https://download.osgeo.org/geos/.  Any relea
 
 ### Build Requirements
 
-* [CMake](https://cmake.org/download/) 3.15 or later.
+* [CMake](https://cmake.org/download/) 3.22.1 or later.
 * C++14 compiler. We regularly test GCC, Clang and Microsoft Visual C++.
 * [Doxygen](https://www.doxygen.nl/) to build the API documentation.
 
