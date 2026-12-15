@@ -12,6 +12,15 @@
   - Avoid overflow risk in WKB reader (Paul Ramsey)
   - GEOSNode: fix crash on collection with empty components (GH-1406, Dan Baston)
   - Skip testing FE_INVALID from unit-geom-Envelope for some Clang builds (GH-1555, Mike Taves)
+  - Fix isCollection result for MultiCurve and MultiSurface (GH-1380, Dan Baston)
+  - Add Geometry::hasCurvedTypes (GH-1609, Dan Baston)
+  - GEOSGridIntersectionFractions: Set cells outside geometry bounding box to zero (GH-1532, Dan Baston)
+  - GEOSProject: Throw IllegalArgumentException on invalid input (GH-1547, Mohd Quamar Tyagi)
+  - WKBWriter: preserve includeSRID setting after failed write (GH-1578, Dan Baston)
+  - CompoundCurve: update component curves in geometryChanged (GH-1586, Alejandro Pacheco)
+  - RelateNG: fix crash with on GeometryCollection with empty Polygon (GH-1590, Dan Baston)
+  - RelateNG: fix crash with on Polygon with empty hole (GH-1607, Dan Baston)
+  - RelateNG: fix "Cannot compute the quadrant" error for certain inputs with repeated points (GH-1603, Dan Baston)
 
 ## Changes in 3.14.1
 2025-10-27
