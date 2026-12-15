@@ -505,21 +505,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - xcode: "16.4"
+        - runs_on: macos-15
+          xcode: "16.4"
           cxxstd: 23
           build_type: Debug
           library_type: shared
-          runs_on: macos-15
-        - xcode: "26.0"
+        - runs_on: macos-26
+          xcode: "26.0"
           cxxstd: 23
           build_type: Release
           library_type: static
-          runs_on: macos-26
-        - xcode: "26.6"
+        - runs_on: xcode-27
+          xcode: "27.1"
           cxxstd: 26
           build_type: Release
           library_type: shared
-          runs_on: macos-26-intel
 
     runs-on: ${{ matrix.runs_on }}
     steps:
