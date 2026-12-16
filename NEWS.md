@@ -1,8 +1,9 @@
-## Changes in 3.15.1
-202X-XX-XX
+## Changes in 3.15.2
+2027-XX-XX
 
 - Fixes/Improvemennts:
   - GeometrySplitter: fix crash on non-simple input with disjoint blade (GH-1625, Dan Baston)
+  - DouglasPeuckerSimplifier: guard against curved inputs (GH-1660, Dan Baston)
 
 
 ## Changes in 3.15.1
