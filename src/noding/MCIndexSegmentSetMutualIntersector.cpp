@@ -17,11 +17,9 @@
 #include <geos/noding/SegmentSetMutualIntersector.h>
 #include <geos/noding/SegmentString.h>
 #include <geos/noding/SegmentIntersector.h>
-#include <geos/index/SpatialIndex.h>
 #include <geos/index/chain/MonotoneChain.h>
 #include <geos/index/chain/MonotoneChainBuilder.h>
 #include <geos/index/chain/MonotoneChainOverlapAction.h>
-#include <geos/index/strtree/SimpleSTRtree.h>
 
 // std
 #include <cstddef>
@@ -52,7 +50,7 @@ MCIndexSegmentSetMutualIntersector::addToMonoChains(SegmentString* segStr)
     MonotoneChainBuilder::getChains(segStr->getCoordinates().get(),
                                     segStr, segChains);
     for (auto& mc : segChains) {
-        if (envelope == nullptr || envelope->intersects(mc.getEnvelope())) {
+        if (constraintEnvelope == nullptr || constraintEnvelope->intersects(mc.getEnvelope())) {
             monoChains.push_back(mc);
         }
     }
@@ -96,8 +94,9 @@ MCIndexSegmentSetMutualIntersector::process(SegmentString::ConstVect* segStrings
 {
     if (!indexBuilt) {
         for (auto& mc: indexChains) {
-            if (envelope == nullptr || envelope->intersects(mc.getEnvelope())) {
+            if (constraintEnvelope == nullptr || constraintEnvelope->intersects(mc.getEnvelope())) {
                 index.insert(&(mc.getEnvelope(overlapTolerance)), &mc);
+                indexEmpty = false;
             }
         }
         indexBuilt = true;
@@ -107,6 +106,13 @@ MCIndexSegmentSetMutualIntersector::process(SegmentString::ConstVect* segStrings
     monoChains.clear();
     processCounter = indexCounter + 1;
     nOverlaps = 0;
+
+    // Optimization: avoid creating monotone chains if there is nothing to
+    // intersect them against. This can happen if no chains intersect the
+    // constraint envelope.
+    if (indexEmpty) {
+        return;
+    }
 
     for(const SegmentString* css: *segStrings) {
         SegmentString* ss = const_cast<SegmentString*>(css);

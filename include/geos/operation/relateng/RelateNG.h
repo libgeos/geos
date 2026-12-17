@@ -20,7 +20,6 @@
 #include <geos/noding/MCIndexSegmentSetMutualIntersector.h>
 #include <geos/operation/relateng/RelateGeometry.h>
 #include <string>
-#include <sstream>
 
 
 // Forward declarations
@@ -39,6 +38,7 @@ namespace relateng {
     class TopologyPredicate;
     class TopologyComputer;
     class EdgeSegmentIntersector;
+    class EdgeSetIntersector;
 }
 }
 }
@@ -98,18 +98,14 @@ private:
     // Members
     const BoundaryNodeRule& boundaryNodeRule;
     RelateGeometry geomA;
-    std::unique_ptr<MCIndexSegmentSetMutualIntersector> edgeMutualInt = nullptr;
+    std::unique_ptr<MCIndexSegmentSetMutualIntersector> edgeMutualIntersector = nullptr;
+    std::unique_ptr<EdgeSetIntersector> edgesAllIntersector = nullptr;
 
     // Methods
 
-    RelateNG(const Geometry* inputA, bool isPrepared, const BoundaryNodeRule& bnRule)
-        : boundaryNodeRule(bnRule)
-        , geomA(inputA, isPrepared, bnRule)
-        {}
+    RelateNG(const Geometry* inputA, bool isPrepared, const BoundaryNodeRule& bnRule);
 
-    RelateNG(const Geometry* inputA, bool isPrepared)
-        : RelateNG(inputA, isPrepared, BoundaryNodeRule::getBoundaryRuleMod2())
-        {}
+    RelateNG(const Geometry* inputA, bool isPrepared);
 
     bool hasRequiredEnvelopeInteraction(const Geometry* b, TopologyPredicate& predicate);
 
@@ -153,6 +149,8 @@ private:
 
 
 public:
+
+    ~RelateNG();
 
     /**
      * Tests whether the topological relationship between two geometries
