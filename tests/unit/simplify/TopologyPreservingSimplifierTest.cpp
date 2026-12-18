@@ -492,4 +492,55 @@ void object::test<37>()
     // No crash
 }
 
+template<>
+template<>
+void object::test<38>()
+{
+    set_test_name("jump check finds a component simplified before the line");
+
+    checkTPSNoChange("MULTILINESTRING ((9 1, 11 1), (0 0, 10 2, 20 0))", 4);
+}
+
+template<>
+template<>
+void object::test<39>()
+{
+    set_test_name("jump check finds a ring whose endpoint was removed");
+
+    checkTPS("MULTIPOLYGON (((10 4, 10 3, 12 3, 12 5, 10 5, 10 4)), ((0 0, 11 10, 22 0, 22 20, 0 20, 0 0)))",
+        12,
+        "MULTIPOLYGON (((12 5, 10 3, 12 3, 12 5)), ((0 0, 11 10, 22 0, 22 20, 0 20, 0 0)))");
+}
+
+template<>
+template<>
+void object::test<40>()
+{
+    set_test_name("jump check finds a component among nested rings");
+
+    checkTPS("MULTIPOLYGON (((-30 -30, 30 -30, 30 30, -30 30, -30 -30), (-25 -25, -25 25, 25 25, 25 -25, -25 -25)), ((-20 -20, 20 -20, 20 20, 5 20, 0 17, -5 20, -20 20, -20 -20), (-15 -15, -15 15, 15 15, 15 -15, -15 -15)), ((-0.5 18.6, 0.5 18.6, 0.5 19.4, -0.5 19.4, -0.5 18.6)))",
+        4,
+        "MULTIPOLYGON (((-30 -30, 30 -30, 30 30, -30 30, -30 -30), (-25 -25, -25 25, 25 25, 25 -25, -25 -25)), ((-20 -20, 20 -20, 20 20, 0 17, -20 20, -20 -20), (-15 -15, -15 15, 15 15, 15 -15, -15 -15)), ((-0.5 19.4, 0.5 18.6, 0.5 19.4, -0.5 19.4)))");
+}
+
+template<>
+template<>
+void object::test<41>()
+{
+    set_test_name("jump check finds a component at large coordinates");
+
+    checkTPSNoChange("MULTILINESTRING ((1000000000000009 1000000000000001, 1000000000000011 1000000000000001), (1000000000000000 1000000000000000, 1000000000000010 1000000000000002, 1000000000000020 1000000000000000))", 4);
+}
+
+template<>
+template<>
+void object::test<42>()
+{
+    set_test_name("simplifies components at extreme coordinates");
+
+    checkTPS("MULTILINESTRING ((0 0, 1 1e300, 2 0), (1 1, 1 2, 1 3), (-1e300 -1e300, 0 5, 1e300 1e300), (1e-300 0, 2e-300 0, 3e-300 1e-300))",
+        2,
+        "MULTILINESTRING ((0 0, 1 1e300, 2 0), (1 1, 1 3), (-1e300 -1e300, 0 5, 1e300 1e300), (1e-300 0, 2e-300 0, 3e-300 1e-300))");
+}
+
 } // namespace tut
