@@ -67,8 +67,6 @@ private:
 
     void updateIfAreaNext(bool isA, std::size_t index);
 
-    const RelateEdge* addLineEdge(bool isA, const CoordinateXY* dirPt);
-
     const RelateEdge* addAreaEdge(bool isA, const CoordinateXY* dirPt, bool isForward);
 
     /**
@@ -110,6 +108,8 @@ public:
     void addEdges(std::vector<std::unique_ptr<NodeSection>>& nss);
 
     void addEdges(const NodeSection* ns);
+
+    void addLineEdges(bool isA, const NodeSection* ns);
 
     /**
     * Computes the final topology for the edges around this node.

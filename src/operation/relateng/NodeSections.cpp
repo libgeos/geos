@@ -13,12 +13,16 @@
  *
  **********************************************************************/
 
+#include <geos/algorithm/Orientation.h>
+#include <geos/geom/Dimension.h>
 #include <geos/operation/relateng/NodeSections.h>
 #include <geos/operation/relateng/RelateNode.h>
 #include <geos/operation/relateng/PolygonNodeConverter.h>
 #include <algorithm>
 
+using geos::algorithm::Orientation;
 using geos::geom::CoordinateXY;
+using geos::geom::Dimension;
 using geos::geom::Geometry;
 
 
@@ -77,6 +81,31 @@ NodeSections::getPolygonal(bool isA) const
 }
 
 
+/** Return consistent edge directions for coincident lines at a rounded intersection. */
+static const NodeSection*
+alignedLineSection(const NodeSection* ns, std::vector<const NodeSection*>& segments)
+{
+    if (!ns->isProper())
+        return ns;
+
+    const CoordinateXY& v0 = *ns->getVertex(0);
+    const CoordinateXY& v1 = *ns->getVertex(1);
+    if (Orientation::index(v0, v1, ns->nodePt()) == Orientation::COLLINEAR)
+        return ns;
+
+    // The node lies off the input segment. Collinear source segments cover
+    // both sides of this node, so their edges can use the same directions.
+    for (const NodeSection* seg : segments) {
+        if (Orientation::index(v0, v1, *seg->getVertex(0)) == Orientation::COLLINEAR &&
+                Orientation::index(v0, v1, *seg->getVertex(1)) == Orientation::COLLINEAR) {
+            return seg;
+        }
+    }
+    segments.push_back(ns);
+    return ns;
+}
+
+
 /* public */
 std::unique_ptr<RelateNode>
 NodeSections::createNode()
@@ -84,6 +113,18 @@ NodeSections::createNode()
     prepareSections();
 
     std::unique_ptr<RelateNode> node(new RelateNode(nodePt));
+    const auto isLine = [](const auto& ns) {
+        return ns->dimension() == Dimension::L;
+    };
+    // Two coincident segments need a third segment to produce a proper crossing.
+    if (sections.size() > 2 && std::all_of(sections.begin(), sections.end(), isLine)) {
+        std::vector<const NodeSection*> segments;
+        for (const auto& ns : sections) {
+            node->addLineEdges(ns->isA(), alignedLineSection(ns.get(), segments));
+        }
+        return node;
+    }
+
     std::size_t i = 0;
     while (i < sections.size()) {
         const std::unique_ptr<NodeSection>& ns = sections[i];
