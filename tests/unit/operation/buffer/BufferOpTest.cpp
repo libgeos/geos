@@ -728,5 +728,28 @@ void object::test<35>()
     ensure_equals(static_cast<const Polygon*>(buffered.get())->getNumInteriorRing(), 0u);
 }
 
+// A closed, self-crossing line has an exterior on both sides (GH-1598).
+template<>
+template<>
+void object::test<36>()
+{
+    auto line = wktreader.read("LINESTRING (0 0, 10 10, 10 0, 0 10, 0 0)");
+    auto reversed = line->reverse();
+    auto inside = wktreader.read("MULTIPOINT ((-5 5), (15 5))");
+    auto outside = wktreader.read("POINT (-5.02 5)");
+    for (const Geometry* ring : {line.get(), reversed.get()}) {
+        auto smaller = ring->buffer(5);
+        auto larger = ring->buffer(5.01);
+        ensure("larger buffer covers the smaller buffer", larger->covers(smaller.get()));
+        ensure("both lobes include their outside edge", larger->covers(inside.get()));
+        ensure("point beyond the buffer distance stays outside", !larger->covers(outside.get()));
+        for (double distance : {20.0, 60.0}) {
+            auto wide = ring->buffer(distance);
+            ensure("buffer covers the whole crossing", wide->covers(ring));
+            checkNumHoles(*wide, 0);
+        }
+    }
+}
+
 
 } // namespace tut
