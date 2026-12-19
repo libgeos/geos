@@ -30,6 +30,7 @@
 #include <geos/geom/GeometryFactory.h>
 #include <geos/geom/PrecisionModel.h>
 
+#include <geos/noding/IteratedNoder.h>
 #include <geos/noding/ScaledNoder.h>
 
 #include <geos/noding/snapround/MCIndexSnapRounder.h>
@@ -185,7 +186,25 @@ BufferOp::bufferOriginalPrecision()
     bufBuilder.setInvertOrientation(isInvertOrientation);
 
     try {
-        resultGeometry = bufBuilder.buffer(argGeom, distance);
+        auto result = bufBuilder.buffer(argGeom, distance);
+        if(!bufParams.isSingleSided() && bufBuilder.hasInteriorIntersections() &&
+                result && !result->isEmpty() && !result->isValid()) {
+            // Single-pass floating-point noding can leave a non-noded
+            // self-intersection when a rounded intersection point drifts onto
+            // another segment; retry with iterated full-precision noding
+            // before falling back to reduced precision.
+            result.reset();
+            IteratedNoder iterNoder(argGeom->getPrecisionModel());
+            BufferBuilder iterBuilder(bufParams);
+            iterBuilder.setInvertOrientation(isInvertOrientation);
+            iterBuilder.setNoder(&iterNoder);
+            result = iterBuilder.buffer(argGeom, distance);
+            if(result && !result->isEmpty() && !result->isValid()) {
+                saveException = util::TopologyException("BufferOp produced invalid geometry");
+                return;
+            }
+        }
+        resultGeometry = std::move(result);
     }
     catch(const util::TopologyException& ex) {
         // don't propagate the exception - it will be detected by

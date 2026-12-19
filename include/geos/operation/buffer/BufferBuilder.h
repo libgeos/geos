@@ -157,6 +157,13 @@ public:
     std::unique_ptr<geom::Geometry> buffer(const geom::Geometry* g, double distance);
 
     /**
+     * Returns whether this builder's default noder detected an intersection
+     * in the interior of a segment. Noders supplied via setNoder() do not
+     * report intersections here.
+     */
+    bool hasInteriorIntersections() const;
+
+    /**
      * Generates offset curve for linear geometry.
      *
      * @param g non-areal geometry object
