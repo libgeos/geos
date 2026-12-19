@@ -132,15 +132,15 @@ void object::test<5>()
         );
 }
 
-/// Line on boundary
 template<>
 template<>
 void object::test<6>()
 {
-    checkClipByRect(
+    set_test_name("line on two rectangle edges");
+    checkClipByRectIdentical(
         "LINESTRING(10 15, 10 10, 15 10)",
         10, 10, 20, 20,
-        "LINESTRING EMPTY"
+        "LINESTRING(10 15, 10 10, 15 10)"
         );
 }
 
@@ -415,6 +415,105 @@ void object::test<27>()
         );
 }
 
+
+template<>
+template<>
+void object::test<28>()
+{
+    set_test_name("line exits along the boundary (Trac #1056)");
+    checkClipByRectIdentical(
+        "LINESTRING(0 0, 0 15, 15 15, 1 1)",
+        0, 0, 10, 10,
+        "MULTILINESTRING((0 0, 0 10), (10 10, 1 1))");
+}
+
+template<>
+template<>
+void object::test<29>()
+{
+    set_test_name("line enters along the boundary and continues inside");
+    checkClipByRectIdentical(
+        "LINESTRING Z (0 15 15, 0 5 5, 5 5 5)",
+        0, 0, 10, 10,
+        "LINESTRING Z (0 10 10, 0 5 5, 5 5 5)");
+}
+
+template<>
+template<>
+void object::test<30>()
+{
+    set_test_name("segment spans an edge with both endpoints outside");
+    checkClipByRectIdentical(
+        "LINESTRING(-5 0, 15 0)",
+        0, 0, 10, 10,
+        "LINESTRING(0 0, 10 0)");
+}
+
+template<>
+template<>
+void object::test<31>()
+{
+    set_test_name("line only touches the rectangle at a repeated corner");
+    checkClipByRectIdentical(
+        "LINESTRING(9 11, 10 10, 10 10, 10 20)",
+        0, 0, 10, 10,
+        "GEOMETRYCOLLECTION EMPTY");
+}
+
+template<>
+template<>
+void object::test<32>()
+{
+    set_test_name("entry rounded onto the top edge");
+    checkClipByRectIdentical(
+        "LINESTRING(-1 3.0000000000000004, 2 3)",
+        1, 1, 3, 3,
+        "GEOMETRYCOLLECTION EMPTY");
+}
+
+template<>
+template<>
+void object::test<33>()
+{
+    set_test_name("exit rounded onto the top edge");
+    checkClipByRectIdentical(
+        "LINESTRING(2 3, -1 3.0000000000000004)",
+        1, 1, 3, 3,
+        "GEOMETRYCOLLECTION EMPTY");
+}
+
+template<>
+template<>
+void object::test<34>()
+{
+    set_test_name("both ends outside and one on the extension of an edge");
+    checkClipByRectIdentical(
+        "LINESTRING(4 3, -5 3.0000000000000004)",
+        1, 1, 3, 3,
+        "GEOMETRYCOLLECTION EMPTY");
+}
+
+template<>
+template<>
+void object::test<35>()
+{
+    set_test_name("entry along the top edge");
+    checkClipByRectIdentical(
+        "LINESTRING(-1 3, 2 3)",
+        1, 1, 3, 3,
+        "LINESTRING(1 3, 2 3)");
+}
+
+template<>
+template<>
+void object::test<36>()
+{
+    set_test_name("a shallow crossing just inside the top edge");
+    checkClipByRectIdentical(
+        "LINESTRING(-1 2.9999999999999996, 2 3)",
+        1, 1, 3, 3,
+        "LINESTRING(1 3, 2 3)");
+}
 
 } // namespace tut
 
