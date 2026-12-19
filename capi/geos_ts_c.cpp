@@ -2288,6 +2288,17 @@ extern "C" {
     }
 
     Geometry*
+    GEOSNodeCollection_r(GEOSContextHandle_t extHandle, const Geometry* input, double gridSize)
+    {
+        return execute(extHandle, [&]() {
+            auto noded = geos::noding::GeometryNoder::nodeCollection(*input, gridSize);
+            auto out = input->getFactory()->createGeometryCollection(std::move(noded));
+            out->setSRID(input->getSRID());
+            return out.release();
+        });
+    }
+
+    Geometry*
     GEOSSplit_r(GEOSContextHandle_t extHandle, const Geometry* g, const Geometry* edge)
     {
         return execute(extHandle, [&]() {
