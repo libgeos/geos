@@ -1261,6 +1261,12 @@ extern GEOSGeometry GEOS_DLL *GEOSNode_r(
     GEOSContextHandle_t handle,
     const GEOSGeometry* g);
 
+/** \see GEOSNodeCollection */
+extern GEOSGeometry GEOS_DLL *GEOSNodeCollection_r(
+    GEOSContextHandle_t handle,
+    const GEOSGeometry* input,
+    double gridSize);
+
 /** \see GEOSSplit */
 extern GEOSGeometry GEOS_DLL *GEOSSplit_r(
     GEOSContextHandle_t handle,
@@ -5830,6 +5836,30 @@ extern GEOSGeometry GEOS_DLL * GEOSVoronoiDiagram(
 * \since 3.4
 */
 extern GEOSGeometry GEOS_DLL *GEOSNode(const GEOSGeometry* g);
+
+
+/**
+* Node each member against the entire input. The result is a GeometryCollection
+* with one MultiLineString or MultiCurve per input member, in input order.
+* The pieces of each member follow its direction and traversal order.
+* At a node, Z and M are interpolated along each member route independently.
+* Shared and repeated edges are retained. Polygons and CurvePolygons contribute
+* their boundaries; CompoundCurves decompose into LineString and CircularString
+* components. Points and empty members produce empty MultiLineStrings.
+*
+* \param input A collection, or a single geometry treated as a one-member
+*        collection (a Multi* input yields one member per element).
+* \param gridSize A positive grid size requests snap rounding, which requires
+*        linear input. Use zero or a negative value for no additional snap
+*        rounding.
+* \return The noded collection, or NULL on exception. Free the result
+*         with GEOSGeom_destroy().
+* \see GEOSNode
+* \since 3.16
+*/
+extern GEOSGeometry GEOS_DLL *GEOSNodeCollection(
+    const GEOSGeometry* input,
+    double gridSize);
 
 
 /** Split a linear or polygonal input

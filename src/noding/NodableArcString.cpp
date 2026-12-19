@@ -14,6 +14,7 @@
 
 #include <geos/noding/NodableArcString.h>
 #include <geos/algorithm/Angle.h>
+#include <geos/algorithm/CircularArcs.h>
 
 #include <algorithm>
 #include <iomanip>
@@ -58,7 +59,7 @@ struct SplitPoints {
 };
 
 static SplitPoints
-prepareArcPoints(const CircularArc& arc, std::vector<CoordinateXYZM> splitPoints)
+prepareArcPoints(const CircularArc& arc, std::vector<CoordinateXYZM> splitPoints, bool interpolateFromArc)
 {
     const bool isCCW = arc.getOrientation() == algorithm::Orientation::COUNTERCLOCKWISE;
     const geom::CoordinateXY& center = arc.getCenter();
@@ -135,11 +136,13 @@ prepareArcPoints(const CircularArc& arc, std::vector<CoordinateXYZM> splitPoints
 #if DEBUG_NODABLE_ARC_STRING
             std::cout << "Split point " << p2 << " equal to start point " << p0 << std::endl;
 #endif
-            if (std::isnan(p0.z) && !std::isnan(p2.z)) {
-                p0.z = p2.z;
-            }
-            if (std::isnan(p0.m) && !std::isnan(p2.m)) {
-                p0.m = p2.m;
+            if (!interpolateFromArc) {
+                if (std::isnan(p0.z) && !std::isnan(p2.z)) {
+                    p0.z = p2.z;
+                }
+                if (std::isnan(p0.m) && !std::isnan(p2.m)) {
+                    p0.m = p2.m;
+                }
             }
 
             if (retained.size() == 1) {
@@ -207,7 +210,15 @@ prepareArcPoints(const CircularArc& arc, std::vector<CoordinateXYZM> splitPoints
 #if DEBUG_NODABLE_ARC_STRING
         std::cout << "Keeping split point " << p2 << std::endl;
 #endif
-        retained.push_back(p2);
+        CoordinateXYZM retainedPt = p2;
+        if (interpolateFromArc) {
+            // Re-interpolate against this arc's own coordinates rather than
+            // keeping an averaged ordinate from the intersector.
+            algorithm::CircularArcs::interpolateZM(
+                *arc.getCoordinateSequence(), arc.getCoordinatePosition(),
+                center, isCCW, retainedPt, retainedPt.z, retainedPt.m);
+        }
+        retained.push_back(retainedPt);
     }
 
     // Make sure that endpoint of split arc is unchanged
@@ -221,11 +232,17 @@ prepareArcPoints(const CircularArc& arc, std::vector<CoordinateXYZM> splitPoints
             back.x = p2.x;
             back.y = p2.y;
         }
-        if (std::isnan(back.z) && !std::isnan(p2.z)) {
+        if (interpolateFromArc) {
             back.z = p2.z;
-        }
-        if (std::isnan(back.m) && !std::isnan(p2.m)) {
             back.m = p2.m;
+        }
+        else {
+            if (std::isnan(back.z) && !std::isnan(p2.z)) {
+                back.z = p2.z;
+            }
+            if (std::isnan(back.m) && !std::isnan(p2.m)) {
+                back.m = p2.m;
+            }
         }
     }
 
@@ -350,7 +367,7 @@ NodableArcString::getNoded(std::vector<std::unique_ptr<ArcString>>& splitArcs) {
 
         const auto it = m_adds.find(arcIndex);
         if (it != m_adds.end()) {
-            split = prepareArcPoints(toSplit, it->second);
+            split = prepareArcPoints(toSplit, it->second, m_interpolateFromArc);
         }
 
         if (split.splitStart) {
@@ -380,8 +397,14 @@ NodableArcString::getNoded(std::vector<std::unique_ptr<ArcString>>& splitArcs) {
             // TODO: Check if control point of original arc falls into this section,
             // and use it instead of calculating a midpoint here?
             CoordinateXYZM mid(algorithm::CircularArcs::getMidpoint(p0, p2, center, radius, isCCW));
-            mid.z = (p0.z + p2.z) / 2;
-            mid.m = (p0.m + p2.m) / 2;
+            if (m_interpolateFromArc) {
+                algorithm::CircularArcs::interpolateZM(
+                    *toSplit.getCoordinateSequence(), toSplit.getCoordinatePosition(),
+                    center, isCCW, mid, mid.z, mid.m);
+            } else {
+                mid.z = (p0.z + p2.z) / 2;
+                mid.m = (p0.m + p2.m) / 2;
+            }
 
             builder.addArc(p0, mid, p2, center, radius, orientation);
 

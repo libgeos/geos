@@ -125,9 +125,9 @@ ArcIntersectionAdder::processIntersections(SegmentString& e0, std::size_t segInd
         return;
     }
 
-    // TODO: Handle collinear segments
-
-    static_cast<NodedSegmentString&>(e0).addIntersection(m_intersector.getPoint(0), segIndex0);
+    for (std::uint8_t i = 0; i < m_intersector.getNumPoints(); i++) {
+        static_cast<NodedSegmentString&>(e0).addIntersection(m_intersector.getPoint(i), segIndex0);
+    }
 }
 
 }

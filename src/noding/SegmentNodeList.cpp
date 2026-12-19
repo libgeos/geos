@@ -29,6 +29,8 @@
 #include <geos/noding/SegmentString.h> // for use
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/CoordinateSequence.h>
+#include <geos/algorithm/Interpolate.h>
+#include <geos/geom/LineSegment.h>
 
 #ifndef GEOS_DEBUG
 #define GEOS_DEBUG 0
@@ -48,6 +50,18 @@ namespace noding { // geos.noding
 static Profiler* profiler = Profiler::instance();
 #endif
 
+CoordinateXYZM
+SegmentNodeList::interpolate(const CoordinateXY& xy, const CoordinateSequence& source, std::size_t index)
+{
+    CoordinateXYZM a, b;
+    source.getAt(index, a);
+    source.getAt(index + 1, b);
+    const auto foot = LineSegment::closestPoint(a, b, xy);
+    return CoordinateXYZM(xy.x, xy.y,
+                          algorithm::Interpolate::zInterpolate(foot, a, b),
+                          algorithm::Interpolate::mInterpolate(foot, a, b));
+}
+
 void SegmentNodeList::prepare() const {
     if (!ready) {
         std::sort(nodeMap.begin(), nodeMap.end(), [](const SegmentNode& s1, const SegmentNode& s2) {
@@ -58,6 +72,19 @@ void SegmentNodeList::prepare() const {
             return s1.compareTo(s2) == 0;
         }), nodeMap.end());
 
+        // An intersector produces one XY location for both edges, often
+        // with averaged Z and M. For attributed lines each visit to the
+        // node has its own ordinates, even on a path that doubles back.
+        if (usesEdgeOrdinates()) {
+            const auto& pts = *edge.getCoordinates();
+            for (auto& node : nodeMap) {
+                if (!node.isInterior() || node.segmentIndex + 1 == pts.size()) {
+                    pts.getAt(node.segmentIndex, node.coord);
+                } else if (ordinateSource == OrdinateSource::Edge) {
+                    node.coord = interpolate(node.coord, pts, node.segmentIndex);
+                }
+            }
+        }
         ready = true;
     }
 }
@@ -242,7 +269,10 @@ std::unique_ptr<SegmentString>
 SegmentNodeList::createSplitEdge(const SegmentNode* ei0, const SegmentNode* ei1) const
 {
     auto pts = createSplitEdgePts(ei0, ei1);
-    return detail::make_unique<NodedSegmentString>(std::move(pts), constructZ, constructM, edge.getData());
+    auto split = std::make_unique<NodedSegmentString>(std::move(pts), constructZ, constructM, edge.getData());
+    // An iterative noder can split the result again at the next pass.
+    split->getNodeList().setOrdinateSource(ordinateSource);
+    return split;
 }
 
 

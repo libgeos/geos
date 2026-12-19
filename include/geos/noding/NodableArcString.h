@@ -48,6 +48,10 @@ public:
         m_adds[segmentIndex].push_back(intPt);
     }
 
+    void setInterpolateFromArc(bool interpolateFromArc) {
+        m_interpolateFromArc = interpolateFromArc;
+    }
+
     void getNoded(std::vector<std::unique_ptr<ArcString>>& splitArcs);
 
 private:
@@ -55,6 +59,7 @@ private:
     const double m_controlPointTolerance = 0;
     const bool m_constructZ = false;
     const bool m_constructM = false;
+    bool m_interpolateFromArc = false;
 };
 
 }

@@ -38,9 +38,12 @@
 #include <geos/noding/OrientedCoordinateArray.h>
 #include <geos/noding/SegmentString.h>
 #include <geos/noding/SimpleNoder.h>
+#include <geos/noding/snapround/SnapRoundingNoder.h>
 
 #include <geos/util/Assert.h>
+#include <geos/util/IllegalArgumentException.h>
 
+#include <cmath>
 #include <memory> // for unique_ptr
 #include <set>
 #include <unordered_set>
@@ -67,10 +70,15 @@ public:
         , _constructZ(constructZ)
         , _constructM(constructM)
         , _foundCompoundCurve(false)
+        , _foundNonEmptyCurves(false)
     {}
 
     bool foundCompoundCurve() const {
         return _foundCompoundCurve;
+    }
+
+    bool foundNonEmptyCurves() const {
+        return _foundNonEmptyCurves;
     }
 
     void
@@ -89,8 +97,10 @@ public:
             auto arcs = cs->getArcs();
 
             constexpr double controlPointTolerance = DoubleInfinity; // keep original control points on unmodified arcs
-            auto as = std::make_unique<NodableArcString>(std::move(arcs), coords, _constructZ, _constructM, controlPointTolerance, cs);
+            auto as = std::make_unique<NodableArcString>(
+                std::move(arcs), coords, _constructZ, _constructM, controlPointTolerance, cs);
             _to.push_back(std::move(as));
+            _foundNonEmptyCurves = true;
         } else if (const auto* cc = dynamic_cast<const geom::CompoundCurve*>(g)) {
             _foundCompoundCurve = true;
             for (std::size_t i = 0; i < cc->getNumCurves(); i++) {
@@ -103,6 +113,7 @@ private:
     bool _constructZ;
     bool _constructM;
     bool _foundCompoundCurve;
+    bool _foundNonEmptyCurves;
 
     PathStringExtractor(PathStringExtractor const&); /*= delete*/
     PathStringExtractor& operator=(PathStringExtractor const&); /*= delete*/
@@ -267,6 +278,34 @@ private:
     std::vector<std::unique_ptr<Geometry>> m_resultGeoms;
 };
 
+std::unique_ptr<Geometry>
+buildLinework(const std::vector<PathString*>& pathsToKeep, const geom::GeometryFactory* geomFact)
+{
+    // Create a geometry out of the noded substrings.
+    std::vector<std::unique_ptr<geom::Geometry>> lines;
+    lines.reserve(pathsToKeep.size());
+    bool resultArcs = false;
+
+    for (const auto& path : pathsToKeep) {
+        const auto& coords = path->getCoordinates();
+
+        const bool isLinear = dynamic_cast<const SegmentString*>(path);
+
+        if (isLinear) {
+            lines.push_back(geomFact->createLineString(coords));
+        } else {
+            resultArcs = true;
+            lines.push_back(geomFact->createCircularString(coords));
+        }
+    }
+
+    if (resultArcs) {
+        return geomFact->createMultiCurve(std::move(lines));
+    } else {
+        return geomFact->createMultiLineString(std::move(lines));
+    }
+}
+
 }
 
 
@@ -285,12 +324,88 @@ GeometryNoder::node(const geom::Geometry& geom1, const geom::Geometry& geom2)
     return noder.getNoded();
 }
 
+/* public static */
+std::vector<std::unique_ptr<geom::Geometry>>
+GeometryNoder::nodeCollection(const Geometry& input, double gridSize)
+{
+    if (!std::isfinite(gridSize)) {
+        throw util::IllegalArgumentException("Grid size must be finite");
+    }
+
+    // A noder carries each path's context through splitting and snap rounding.
+    // Tag the source member before noding: its snapped edges may no longer
+    // intersect the original line, and equal paths may belong to different members.
+    const std::size_t count = input.getNumGeometries();
+    std::vector<std::size_t> memberIds(count);
+    std::vector<std::unique_ptr<PathString>> paths;
+    std::unique_ptr<geom::PrecisionModel> grid;
+    GeometryNoder collection(input);
+    if (gridSize > 0) {
+        if (collection.argGeomHasCurves) {
+            throw util::IllegalArgumentException("Snap rounding does not support curved input");
+        }
+        const double scale = 1.0 / gridSize;
+        if (!std::isfinite(scale) || scale == 0.0) {
+            throw util::IllegalArgumentException("Grid size is out of range");
+        }
+        grid = std::make_unique<geom::PrecisionModel>(scale);
+        if (!std::isfinite(grid->getScale()) || !std::isfinite(grid->getGridSize()) ||
+            grid->getScale() <= 0.0 || grid->getGridSize() <= 0.0) {
+            throw util::IllegalArgumentException("Grid size is out of range");
+        }
+        const geom::Envelope* env = input.getEnvelopeInternal();
+        if (!env->isNull()) {
+            for (double v : {env->getMinX(), env->getMaxX(), env->getMinY(), env->getMaxY()}) {
+                if (!std::isfinite(v * grid->getScale()) || !std::isfinite(grid->makePrecise(v))) {
+                    throw util::IllegalArgumentException("Grid size is out of range for input coordinates");
+                }
+            }
+        }
+        collection.noder = std::make_unique<snapround::SnapRoundingNoder>(grid.get());
+    }
+    for (std::size_t i = 0; i < count; ++i) {
+        memberIds[i] = i;
+        const std::size_t first = paths.size();
+        collection.extractPathStrings(*input.getGeometryN(i), paths);
+        for (std::size_t j = first; j < paths.size(); ++j) {
+            paths[j]->setData(&memberIds[i]);
+            if (auto* line = dynamic_cast<NodedSegmentString*>(paths[j].get())) {
+                line->getNodeList().setOrdinateSource(SegmentNodeList::OrdinateSource::Edge);
+            } else if (auto* arc = dynamic_cast<NodableArcString*>(paths[j].get())) {
+                arc->setInterpolateFromArc(true);
+            }
+        }
+    }
+
+    std::vector<std::vector<PathString*>> byMember(count);
+    std::vector<std::unique_ptr<PathString>> edges;
+    if (!paths.empty()) {
+        Noder& engine = collection.getNoder();
+        engine.computePathNodes(PathString::toRawPointerVector(paths));
+        edges = engine.getNodedPaths();
+        for (auto& edge : edges) {
+            const auto member = static_cast<const std::size_t*>(edge->getData());
+            byMember[*member].push_back(edge.get());
+        }
+    }
+
+    // Only GeometryNoder::node() dissolves equivalent paths. Keep each source
+    // traversal here, including repeated edges within one member.
+    std::vector<std::unique_ptr<geom::Geometry>> result;
+    result.reserve(count);
+    for (const auto& member : byMember) {
+        result.push_back(buildLinework(member, input.getFactory()));
+    }
+    return result;
+}
+
 /* public */
 GeometryNoder::GeometryNoder(const geom::Geometry& g)
     :
     argGeom1(&g),
     argGeom2(nullptr),
     argGeomHasCurves(g.hasCurvedComponents()),
+    argGeomHasNonEmptyCurves(false),
     argGeomHasCompoundCurves(false),
     onlyFirstGeomEdges(false),
     preserveCompoundCurves(false)
@@ -301,6 +416,7 @@ GeometryNoder::GeometryNoder(const geom::Geometry& g1, const geom::Geometry& g2)
     argGeom1(&g1),
     argGeom2(&g2),
     argGeomHasCurves(g1.hasCurvedComponents() || g2.hasCurvedComponents()),
+    argGeomHasNonEmptyCurves(false),
     argGeomHasCompoundCurves(false),
     onlyFirstGeomEdges(false),
     preserveCompoundCurves(false)
@@ -366,29 +482,7 @@ GeometryNoder::toGeometry(std::vector<std::unique_ptr<PathString>>& nodedEdges) 
         return rebuilder.getGeometry();
     }
 
-    // Create a geometry out of the noded substrings.
-    std::vector<std::unique_ptr<geom::Geometry>> lines;
-    lines.reserve(nodedEdges.size());
-    bool resultArcs = false;
-
-    for (const auto& path : pathsToKeep) {
-        const auto& coords = path->getCoordinates();
-
-        const bool isLinear = dynamic_cast<const SegmentString*>(path);
-
-        if (isLinear) {
-            lines.push_back(geomFact->createLineString(coords));
-        } else {
-            resultArcs = true;
-            lines.push_back(geomFact->createCircularString(coords));
-        }
-    }
-
-    if (resultArcs) {
-        return geomFact->createMultiCurve(std::move(lines));
-    } else {
-        return geomFact->createMultiLineString(std::move(lines));
-    }
+    return buildLinework(pathsToKeep, geomFact);
 }
 
 /* public */
@@ -419,7 +513,7 @@ GeometryNoder::getNoded()
     return noded;
 }
 
-/* private static */
+/* private */
 void
 GeometryNoder::extractPathStrings(const geom::Geometry& g,
                                   std::vector<std::unique_ptr<PathString>>& to)
@@ -427,6 +521,7 @@ GeometryNoder::extractPathStrings(const geom::Geometry& g,
     PathStringExtractor ex(to, g.hasZ(), g.hasM());
     g.apply_ro(&ex);
     argGeomHasCompoundCurves |= ex.foundCompoundCurve();
+    argGeomHasNonEmptyCurves |= ex.foundNonEmptyCurves();
 }
 
 /* private */
@@ -435,7 +530,7 @@ GeometryNoder::getNoder()
 {
     if(!noder) {
         const geom::PrecisionModel* pm = argGeom1->getFactory()->getPrecisionModel();
-        if (argGeomHasCurves) {
+        if (argGeomHasNonEmptyCurves) {
             noder = std::make_unique<SimpleNoder>();
 
             m_cai = std::make_unique<algorithm::CircularArcIntersector>(argGeom1->getPrecisionModel());

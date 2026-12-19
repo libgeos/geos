@@ -123,12 +123,12 @@ private:
     /**
     * Snaps a segment in a segmentString to HotPixels that it intersects.
     *
-    * @param p0 the segment start coordinate
-    * @param p1 the segment end coordinate
+    * @param pts the unrounded coordinates
+    * @param i index of the segment before rounding
     * @param ss the segment string to add intersections to
     * @param segIndex the index of the segment
     */
-    void snapSegment(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1, NodedSegmentString* ss, std::size_t segIndex);
+    void snapSegment(const geom::CoordinateSequence& pts, std::size_t i, NodedSegmentString* ss, std::size_t segIndex);
 
     /**
     * Add nodes for any vertices in hot pixels that were

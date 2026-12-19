@@ -318,6 +318,7 @@ void
 CircularArcIntersector::intersects(const CoordinateSequence &p, std::size_t p0, std::size_t p1,
                                    const CoordinateSequence &q, std::size_t q0, std::size_t q1)
 {
+    reset();
     LineIntersector li(precisionModel);
     li.computeIntersection(p, p0, p1, q, q0, q1);
 
@@ -325,6 +326,7 @@ CircularArcIntersector::intersects(const CoordinateSequence &p, std::size_t p0, 
         // FIXME this means a collinear intersection, so we should report as cocircular?
         intPt[0] = li.getIntersection(0);
         intPt[1] = li.getIntersection(1);
+        nPt = 2;
         result = TWO_POINT_INTERSECTION;
     } else if (li.getIntersectionNum() == 1) {
         intPt[0] = li.getIntersection(0);

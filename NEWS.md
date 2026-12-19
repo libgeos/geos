@@ -2,6 +2,8 @@
 2027-xx-xx
 
 - New things:
+  - GEOSNodeCollection: node linework without losing input membership or repeated edges
+    (GH-1460, GH-1668, Paul Ramsey, Darafei Praliaskouski)
   - Add DirectedHausdorffDistance and C API GEOSDirectedHausdorffDistance /
     GEOSSymmetricHausdorffDistance (Martin Davis, Jeroen Bloemscheer, Dan Baston)
   - Expose code revision: GEOS_REVISION, GEOSrevision, geos-config --revision
