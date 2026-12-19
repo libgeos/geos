@@ -52,6 +52,11 @@ namespace noding { // geos::noding
  * NodedSegmentString.
  */
 class GEOS_DLL SegmentNodeList {
+public:
+    // Snapped edges already have interpolated interior nodes. Their vertices
+    // still need the values of this traversal, not those of the hot pixel.
+    enum class OrdinateSource { Intersector, Edge, SnappedEdge };
+
 private:
     // Since we are adding frequently to the SegmentNodeList and
     // iterating infrequently, it is faster to store all the
@@ -63,6 +68,7 @@ private:
 
     bool constructZ;
     bool constructM;
+    OrdinateSource ordinateSource = OrdinateSource::Intersector;
 
     void prepare() const;
 
@@ -165,6 +171,20 @@ public:
     bool getConstructM() const {
         return constructM;
     }
+
+    void setOrdinateSource(OrdinateSource source) {
+        ordinateSource = source;
+    }
+
+    bool usesEdgeOrdinates() const {
+        return ordinateSource != OrdinateSource::Intersector && (constructZ || constructM);
+    }
+
+    /// Keep XY and interpolate the other ordinates at its projection
+    /// onto the source segment, which may not be on the snap grid.
+    static geom::CoordinateXYZM interpolate(const geom::CoordinateXY& xy,
+                                           const geom::CoordinateSequence& source,
+                                           std::size_t index);
 
     /**
      * Adds an intersection into the list, if it isn't already there.

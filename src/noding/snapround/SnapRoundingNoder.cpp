@@ -155,6 +155,10 @@ SnapRoundingNoder::computeSegmentSnaps(NodedSegmentString* ss)
     // Create new nodedSS to allow adding any hot pixel nodes
     NodedSegmentString* snapSS = new NodedSegmentString(std::move(ptsRound), ss->getNodeList().getConstructZ(), ss->getNodeList().getConstructM(), ss->getData());
 
+    if (ss->getNodeList().usesEdgeOrdinates()) {
+        snapSS->getNodeList().setOrdinateSource(SegmentNodeList::OrdinateSource::SnappedEdge);
+    }
+
     std::size_t snapSSindex = 0;
     for (std::size_t i = 0, sz = pts->size()-1; i < sz; i++ ) {
 
@@ -169,14 +173,12 @@ SnapRoundingNoder::computeSegmentSnaps(NodedSegmentString* ss)
         if (p1Round.equals2D(currSnap))
             continue;
 
-        const CoordinateXY p0 = pts->getAt<CoordinateXY>(i);
-
         /**
         * Add any Hot Pixel intersections with *original* segment to rounded segment.
         * (It is important to check original segment because rounding can
         * move it enough to intersect other hot pixels not intersecting original segment)
         */
-        snapSegment(p0, p1, snapSS, snapSSindex);
+        snapSegment(*pts, i, snapSS, snapSSindex);
         snapSSindex++;
     }
     return snapSS;
@@ -185,24 +187,27 @@ SnapRoundingNoder::computeSegmentSnaps(NodedSegmentString* ss)
 /**
 * Snaps a segment in a segmentString to HotPixels that it intersects.
 *
-* @param p0 the segment start coordinate
-* @param p1 the segment end coordinate
+* @param pts the unrounded coordinates
+* @param i index of the segment before rounding
 * @param ss the segment string to add intersections to
 * @param segIndex the index of the segment
 */
 /*private*/
 void
-SnapRoundingNoder::snapSegment(const CoordinateXY& p0, const CoordinateXY& p1, NodedSegmentString* ss, std::size_t segIndex)
+SnapRoundingNoder::snapSegment(const CoordinateSequence& pts, std::size_t i, NodedSegmentString* ss, std::size_t segIndex)
 {
     /* First define a visitor to use in the pixelIndex.query() */
     struct SnapRoundingVisitor : KdNodeVisitor {
+        const CoordinateSequence& source;
+        std::size_t sourceIndex;
         const CoordinateXY& p0;
         const CoordinateXY& p1;
         NodedSegmentString* ss;
         std::size_t segIndex;
 
-        SnapRoundingVisitor(const CoordinateXY& pp0, const CoordinateXY& pp1, NodedSegmentString* pss, std::size_t psegIndex)
-            : p0(pp0), p1(pp1), ss(pss), segIndex(psegIndex) {};
+        SnapRoundingVisitor(const CoordinateSequence& src, std::size_t idx, NodedSegmentString* pss, std::size_t psegIndex)
+            : source(src), sourceIndex(idx), p0(src.getAt<CoordinateXY>(idx)), p1(src.getAt<CoordinateXY>(idx + 1)),
+              ss(pss), segIndex(psegIndex) {}
 
         void visit(KdNode* node) override {
             HotPixel* hp = static_cast<HotPixel*>(node->getData());
@@ -224,15 +229,22 @@ SnapRoundingNoder::snapSegment(const CoordinateXY& p0, const CoordinateXY& p1, N
             * This ensures the vertex for it is added as a node during the final vertex noding phase.
             */
             if (hp->intersects(p0, p1)) {
-                ss->addIntersection(hp->getCoordinate(), segIndex);
+                if (ss->getNodeList().usesEdgeOrdinates()) {
+                    // Use the unrounded segment. Snapping moves the endpoints
+                    // and may also collapse one or more preceding segments.
+                    const auto pt = SegmentNodeList::interpolate(hp->getCoordinate(), source, sourceIndex);
+                    ss->addIntersection(pt, segIndex);
+                } else {
+                    ss->addIntersection(hp->getCoordinate(), segIndex);
+                }
                 hp->setToNode();
             }
         }
     };
 
     /* Then run the query with the visitor */
-    SnapRoundingVisitor srv(p0, p1, ss, segIndex);
-    pixelIndex.query(p0, p1, srv);
+    SnapRoundingVisitor srv(pts, i, ss, segIndex);
+    pixelIndex.query(srv.p0, srv.p1, srv);
 }
 
 

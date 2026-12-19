@@ -22,6 +22,7 @@
 #include <geos/noding/SegmentString.h> // for NonConstVect
 
 #include <memory> // for unique_ptr
+#include <vector>
 
 // Forward declarations
 namespace geos {
@@ -46,6 +47,20 @@ public:
     static std::unique_ptr<geom::Geometry> node(const geom::Geometry& geom);
 
     static std::unique_ptr<geom::Geometry> node(const geom::Geometry& geom1, const geom::Geometry& geom2);
+
+    /**
+     * Node each member against the whole input. Return one MultiLineString
+     * or MultiCurve per member, in input order, retaining repeated edges.
+     * The pieces of each LineString follow its traversal order and
+     * interpolate Z and M independently of the intersecting line.
+     * Polygons contribute boundary linework and points return empty linework.
+     * A single geometry is treated as a collection with one member.
+     *
+     * A positive grid size requests snap rounding for linear input.
+     * Curved input requires a non-positive grid size.
+     */
+    static std::vector<std::unique_ptr<geom::Geometry>> nodeCollection(
+        const geom::Geometry& input, double gridSize = 0.0);
 
     GeometryNoder(const geom::Geometry& g);
 
