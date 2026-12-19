@@ -26,7 +26,6 @@
 #include <geos/geom/Point.h>
 #include <geos/geom/LineString.h>
 #include <geos/geom/Polygon.h>
-#include <geos/geom/util/GeometryExtracter.h>
 #include <geos/operation/union/CascadedPolygonUnion.h>
 #include <geos/util/Progress.h>
 
@@ -212,6 +211,7 @@ private:
     std::vector<const geom::Surface*> polygons;
     std::vector<const geom::Curve*> lines;
     std::vector<const geom::Point*> points;
+    std::vector<const geom::Curve*> collapsedLines;
 
     const geom::GeometryFactory* geomFact;
     std::unique_ptr<geom::Geometry> empty;

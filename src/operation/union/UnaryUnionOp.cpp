@@ -16,27 +16,57 @@
  *
  **********************************************************************/
 
-#include <memory> // for unique_ptr
-#include <cassert> // for assert
 #include <algorithm> // for copy
+#include <cassert> // for assert
+#include <memory> // for unique_ptr
 
 #include <geos/operation/union/UnaryUnionOp.h>
 #include <geos/operation/union/CascadedPolygonUnion.h>
 #include <geos/operation/union/PointGeometryUnion.h>
 #include <geos/geom/Coordinate.h>
+#include <geos/geom/CoordinateSequence.h>
+#include <geos/geom/Curve.h>
 #include <geos/geom/Point.h>
 #include <geos/geom/MultiPoint.h>
 #include <geos/geom/MultiLineString.h>
 #include <geos/geom/MultiPolygon.h>
 #include <geos/geom/GeometryCollection.h>
 #include <geos/geom/Geometry.h>
+#include <geos/geom/GeometryFilter.h>
 #include <geos/geom/Location.h>
 #include <geos/geom/GeometryFactory.h>
+#include <geos/geom/SimpleCurve.h>
+#include <geos/geom/Surface.h>
 #include <geos/geom/util/GeometryCombiner.h>
 #include <geos/algorithm/PointLocator.h>
 #include <geos/util.h>
 
-using geos::geom::util::GeometryExtracter;
+namespace {
+
+bool
+isZeroLength(const geos::geom::Curve& curve)
+{
+    if (curve.isEmpty()) {
+        return false;
+    }
+
+    const geos::geom::CoordinateXY& first = curve.getStartCoordinate();
+    if (!first.isValid()) {
+        return false;
+    }
+
+    for (std::size_t i = 0, nCurves = curve.getNumCurves(); i < nCurves; ++i) {
+        const geos::geom::CoordinateSequence* seq = curve.getCurveN(i)->getCoordinatesRO();
+        for (std::size_t j = 0, nPts = seq->size(); j < nPts; ++j) {
+            if (!seq->getAt<geos::geom::CoordinateXY>(j).equals2D(first)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+} // anonymous namespace
 
 namespace geos {
 namespace operation { // geos::operation
@@ -70,9 +100,36 @@ UnaryUnionOp::extract(const geom::Geometry& geom)
         geomFact = geom.getFactory();
     }
 
-    GeometryExtracter::extract<geom::Surface>(geom, polygons);
-    GeometryExtracter::extract<geom::Curve>(geom, lines);
-    GeometryExtracter::extract<geom::Point>(geom, points);
+    struct Extracter : public geom::GeometryFilter {
+        UnaryUnionOp& op;
+
+        explicit Extracter(UnaryUnionOp& p_op) : op(p_op) {}
+
+        void
+        filter_ro(const geom::Geometry* g) override
+        {
+            if (const auto* s = dynamic_cast<const geom::Surface*>(g)) {
+                op.polygons.push_back(s);
+            }
+            else if (const auto* c = dynamic_cast<const geom::Curve*>(g)) {
+                if (isZeroLength(*c)) {
+                    // A zero-length curve has the point-set of its single
+                    // coordinate. OverlayNG drops collapsed edges, so union
+                    // it as a Point instead.
+                    op.collapsedLines.push_back(c);
+                }
+                else {
+                    op.lines.push_back(c);
+                }
+            }
+            else if (const auto* p = dynamic_cast<const geom::Point*>(g)) {
+                op.points.push_back(p);
+            }
+        }
+    };
+
+    Extracter extracter(*this);
+    geom.apply_ro(&extracter);
 }
 
 /*public*/
@@ -94,7 +151,21 @@ UnaryUnionOp::Union(geos::util::ProgressFunction* progressFunction)
      */
 
     GeomPtr unionPoints;
-    if(!points.empty()) {
+    if (!collapsedLines.empty()) {
+        // OverlayPoints keeps the first point at each XY. Give explicit
+        // points priority so a collapsed curve can't replace their Z or M.
+        std::vector<std::unique_ptr<geom::Point>> allPoints;
+        allPoints.reserve(points.size() + collapsedLines.size());
+        for (const auto* point : points) {
+            allPoints.push_back(point->clone());
+        }
+        for (const auto* curve : collapsedLines) {
+            allPoints.push_back(curve->getStartPoint());
+        }
+        auto ptGeom = geomFact->buildGeometry(std::move(allPoints));
+        unionPoints = unionNoOpt(*ptGeom);
+    }
+    else if(!points.empty()) {
         GeomPtr ptGeom = geomFact->buildGeometry(points.begin(),
                          points.end());
         unionPoints = unionNoOpt(*ptGeom);
@@ -124,7 +195,8 @@ UnaryUnionOp::Union(geos::util::ProgressFunction* progressFunction)
     if(! unionPoints.get()) {
         ret = std::move(unionLA);
     }
-    else if(! unionLA.get()) {
+    else if(! unionLA.get() || (unionLA->isEmpty() && !unionPoints->isEmpty())) {
+        // Do not combine an empty lineal/areal result with non-empty points.
         ret = std::move(unionPoints);
     }
     else {
