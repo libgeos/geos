@@ -10,6 +10,9 @@
 
 - Breaking Changes:
   - CMake 3.22.1 or later is required (GH-1641, Mike Taves)
+  - ConcaveHullOfPolygons now returns a single connected polygon when
+    maxLength or ratio is 0, rather than returning the original disconnected
+    polygons (GH-1663, Darafei Praliaskouski)
 
 - Fixes/Improvements:
   - Curve overlay robustness improvements (GH-1513, Dan Baston)
