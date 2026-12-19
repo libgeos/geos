@@ -13,6 +13,7 @@
  *
  **********************************************************************/
 
+#include <geos/algorithm/LineIntersector.h>
 #include <geos/algorithm/PointLocation.h>
 #include <geos/algorithm/locate/IndexedPointInAreaLocator.h>
 #include <geos/algorithm/locate/PointOnGeometryLocator.h>
@@ -68,6 +69,16 @@ bool
 RelatePointLocator::hasBoundary() const
 {
     return lineBoundary->hasBoundary();
+}
+
+/* public */
+bool
+RelatePointLocator::isCrossingOnBoundary(const algorithm::LineIntersector& li) const
+{
+    if (lineBoundary == nullptr) {
+        return false;
+    }
+    return lineBoundary->isCrossingOnBoundary(li);
 }
 
 

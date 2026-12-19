@@ -21,6 +21,7 @@
 #include <geos/geomgraph/Edge.h>
 #include <geos/geomgraph/Node.h>
 #include <geos/algorithm/LineIntersector.h>
+#include <geos/algorithm/PointLocation.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/CoordinateSequence.h>
 
@@ -135,7 +136,9 @@ SegmentIntersector::addIntersections(Edge* e0, std::size_t segIndex0, Edge* e1, 
                      std::endl;
 #endif
                 hasProper = true;
-                if (! isBdyPt) {
+                if(!isBdyPt || (!hasProperInterior
+                                && !e0->getLabel().isArea() && !e1->getLabel().isArea()
+                                && isCrossingAtSharedBoundary())) {
                     hasProperInterior = true;
                 }
             }
@@ -143,6 +146,37 @@ SegmentIntersector::addIntersections(Edge* e0, std::size_t segIndex0, Edge* e1, 
             //hasCollinear = true;
         }
     }
+}
+
+/*private*/
+bool
+SegmentIntersector::isCrossingAtSharedBoundary()
+{
+    // Only a snap to a segment endpoint proves the two events are distinct.
+    if(li->isInteriorIntersection(0) && li->isInteriorIntersection(1)) {
+        return false;
+    }
+    if(!isBoundaryPoint(li, bdyNodes[0])
+            || !isBoundaryPoint(li, bdyNodes[1])) {
+        return false;
+    }
+    const CoordinateXY* a0 = li->getEndpoint(0, 0);
+    const CoordinateXY* a1 = li->getEndpoint(0, 1);
+    const CoordinateXY* b0 = li->getEndpoint(1, 0);
+    const CoordinateXY* b1 = li->getEndpoint(1, 1);
+    for(const std::vector<Node*>* nodes : bdyNodes) {
+        for(const Node* node : *nodes) {
+            const Coordinate& p = node->getCoordinate();
+            if(li->isIntersection(p)) {
+                continue;
+            }
+            if(PointLocation::isOnSegment(p, *a0, *a1)
+                    && PointLocation::isOnSegment(p, *b0, *b1)) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 /*private*/

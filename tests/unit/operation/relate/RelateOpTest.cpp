@@ -16,12 +16,17 @@
 
 #include <tut/tut.hpp>
 // geos
+#include <geos/algorithm/BoundaryNodeRule.h>
 #include <geos/geom/Geometry.h>
+#include <geos/geom/GeometryFactory.h>
+#include <geos/geom/IntersectionMatrix.h>
+#include <geos/io/WKBReader.h>
 #include <geos/io/WKTReader.h>
 #include <geos/operation/relate/RelateOp.h>
 // std
-#include <string>
 #include <memory>
+#include <sstream>
+#include <string>
 #include <thread>
 
 using namespace geos::geom;
@@ -46,6 +51,24 @@ struct test_relateop_data {
         std::unique_ptr<IntersectionMatrix> im(ga->relate( gb.get() ));
         auto imActual = im->toString();
         ensure_equals(imExpected, imActual);
+    }
+
+    void checkRelateOpOrders(const Geometry* a, const Geometry* b, const std::string& expected)
+    {
+        IntersectionMatrix im(expected);
+        im.transpose();
+        std::string transposed = im.toString();
+
+        auto aRev = a->reverse();
+        auto bRev = b->reverse();
+        const Geometry* aVars[] = { a, aRev.get() };
+        const Geometry* bVars[] = { b, bRev.get() };
+        for (const Geometry* x : aVars) {
+            for (const Geometry* y : bVars) {
+                ensure_equals(RelateOp::relate(x, y)->toString(), expected);
+                ensure_equals(RelateOp::relate(y, x)->toString(), transposed);
+            }
+        }
     }
 };
 
@@ -141,6 +164,75 @@ void object::test<5> ()
         "MULTILINESTRING ((0 0, 1 1), (0.5 0.5, 1 0.1, -1 0.1))",
         "LINESTRING (0 0, 1 1)",
         "1F1000FF2"    );
+}
+
+// https://github.com/libgeos/geos/issues/1540
+// https://github.com/locationtech/jts/issues/1237
+template<>
+template<>
+void object::test<6> ()
+{
+    geos::io::WKBReader reader;
+    std::istringstream sa(
+        "0102000020A2100000030000005163B45884333540352259FDE66A5140"
+        "6043FEC3BA333540C0BFF081E66A5140831D215B88333540107B41F4E66A5140");
+    std::istringstream sb(
+        "0102000020A210000002000000685E205B88333540B7363CF4E66A5140"
+        "831D215B88333540107B41F4E66A5140");
+    auto a = reader.readHEX(sa);
+    auto b = reader.readHEX(sb);
+
+    checkRelateOpOrders(a.get(), b.get(), "0F1F00102");
+
+    auto extra = wktreader.read("LINESTRING (-2 -2, -1 -1)");
+    std::vector<std::unique_ptr<Geometry>> parts;
+    parts.push_back(a->clone());
+    parts.push_back(std::move(extra));
+    auto multi = a->getFactory()->createMultiLineString(std::move(parts));
+    checkRelateOpOrders(multi.get(), b.get(), "0F1F00102");
+
+    ensure_equals(RelateOp::relate(a.get(), b.get(),
+        geos::algorithm::BoundaryNodeRule::getBoundaryEndPoint())->toString(), "0F1F00102");
+    ensure_equals(RelateOp::relate(a.get(), b.get(),
+        geos::algorithm::BoundaryNodeRule::getBoundaryMonovalentEndPoint())->toString(), "0F1F00102");
+    ensure_equals(RelateOp::relate(a.get(), b.get(),
+        geos::algorithm::BoundaryNodeRule::getBoundaryMultivalentEndPoint())->toString(), "0F1FFF1F2");
+}
+
+template<>
+template<>
+void object::test<7> ()
+{
+    auto a = wktreader.read("LINESTRING (0.5 0.5000000000000001, 1.25 1.25, 1 1)");
+    auto b = wktreader.read("LINESTRING (1 2, 1 1)");
+    checkRelateOpOrders(a.get(), b.get(), "0F1F00102");
+}
+
+template<>
+template<>
+void object::test<8> ()
+{
+    auto a = wktreader.read("MULTILINESTRING ((-1 0, 1 0), (0 0, 1 1))");
+    auto b = wktreader.read("MULTILINESTRING ((0 -1, 0 1), (0 0, -1 -1))");
+    checkRelateOpOrders(a.get(), b.get(), "FF1F00102");
+}
+
+template<>
+template<>
+void object::test<9> ()
+{
+    auto a = wktreader.read("LINESTRING (0 0, -10 0.0000000000000012)");
+    auto b = wktreader.read("LINESTRING (-9.999143275740073 -0.1308959557133398, -10 0.0000000000001054)");
+    checkRelateOpOrders(a.get(), b.get(), "FF10F0102");
+}
+
+template<>
+template<>
+void object::test<10> ()
+{
+    auto a = wktreader.read("LINESTRING (0 0, 1 1, 2 0)");
+    auto b = wktreader.read("LINESTRING (2 0, 3 1)");
+    checkRelateOpOrders(a.get(), b.get(), "FF1F00102");
 }
 
 } // namespace tut
