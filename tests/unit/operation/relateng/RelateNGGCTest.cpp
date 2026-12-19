@@ -354,6 +354,30 @@ void object::test<25> ()
     checkContainsWithin(b, a, true);
     checkCoversCoveredBy(b, a, true);}
 
+// An isolated point does not put the rest of the target outside the collection.
+template<>
+template<>
+void object::test<26> ()
+{
+    std::string a = "GEOMETRYCOLLECTION (POINT (4 4), POLYGON ((0 0, 0 2, 2 2, 2 0, 0 0)))";
+    std::string b = "POLYGON ((0 0, 0 2, 2 2, 2 0, 0 0))";
+    checkCoversCoveredBy(a, b, true);
+    checkContainsWithin(a, b, true);
+    checkCoversCoveredBy(b, a, false);
+    checkRelate(a, b, "2F0F1FFF2");
+    checkRelate(b, a, "2FFF1F0F2");
+}
 
+// A line can cover the entire boundary, even in the presence of a point.
+template<>
+template<>
+void object::test<27> ()
+{
+    std::string a = "GEOMETRYCOLLECTION (LINESTRING (0 0, 0 2, 2 2, 2 0, 0 0), POINT (4 4))";
+    std::string b = "POLYGON ((0 0, 0 2, 2 2, 2 0, 0 0))";
+    checkCoversCoveredBy(a, b, false);
+    checkRelate(a, b, "F10FFF2F2");
+    checkRelate(b, a, "FF21FF0F2");
+}
 
 } // namespace tut
