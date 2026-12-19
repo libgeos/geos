@@ -125,11 +125,13 @@ private:
 
     void clip_linestring(const geom::LineString* g,
                          RectangleIntersectionBuilder& parts,
-                         const Rectangle& rect);
+                         const Rectangle& rect,
+                         bool keep_boundary);
 
     void clip_multilinestring(const geom::MultiLineString* g,
                               RectangleIntersectionBuilder& parts,
-                              const Rectangle& rect);
+                              const Rectangle& rect,
+                              bool keep_boundary);
 
     void clip_polygon(const geom::Polygon* g,
                       RectangleIntersectionBuilder& parts,
@@ -159,12 +161,13 @@ private:
     /**
      * \brief Clip geometry.
      *
-     * Returns true if the geometry was fully inside, and does not output
-     * anything to RectangleIntersectionBuilder.
+     * Returns true if the caller may clone the original geometry verbatim
+     * without emitting anything to RectangleIntersectionBuilder.
      */
     bool clip_linestring_parts(const geom::LineString* gi,
                                RectangleIntersectionBuilder& parts,
-                               const Rectangle& rect);
+                               const Rectangle& rect,
+                               bool keep_boundary);
 
 }; // class RectangleIntersection
 
