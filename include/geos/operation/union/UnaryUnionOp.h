@@ -188,6 +188,13 @@ private:
     std::unique_ptr<geom::Geometry>
     unionNoOpt(const geom::Geometry& g0)
     {
+        if (g0.getDimension() == geom::Dimension::P) {
+            // Use a typed empty Point so OverlayNG routes puntal inputs to
+            // OverlayPoints (deterministic first-wins Z/M) rather than
+            // OverlayMixedPoints (which sorts coordinates unstably).
+            auto emptyPt = geomFact->createPoint(g0.hasZ(), g0.hasM());
+            return unionFunction->Union(&g0, emptyPt.get());
+        }
         if(! empty.get()) {
             empty = geomFact->createEmptyGeometry();
         }
@@ -212,6 +219,7 @@ private:
     std::vector<const geom::Surface*> polygons;
     std::vector<const geom::Curve*> lines;
     std::vector<const geom::Point*> points;
+    std::vector<const geom::Curve*> collapsedLines;
 
     const geom::GeometryFactory* geomFact;
     std::unique_ptr<geom::Geometry> empty;

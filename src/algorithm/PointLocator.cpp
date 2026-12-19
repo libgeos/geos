@@ -108,12 +108,16 @@ PointLocator::computeLocation(const CoordinateXY& p, const Geometry* geom)
             updateLocationInfo(locate(p, cc));
             break;
         }
-        case GEOS_POLYGON: {
-            const Polygon* po = static_cast<const Polygon*>(geom);
+        case GEOS_POLYGON:
+        case GEOS_CURVEPOLYGON: {
+            const Surface* po = static_cast<const Surface*>(geom);
             updateLocationInfo(locate(p, po));
             break;
         }
-        case GEOS_MULTIPOINT: {
+        case GEOS_MULTIPOINT:
+        case GEOS_MULTICURVE:
+        case GEOS_MULTISURFACE:
+        case GEOS_GEOMETRYCOLLECTION: {
             const GeometryCollection* col = static_cast<const GeometryCollection*>(geom);
             for(const auto & g2 : *col) {
                 computeLocation(p, g2.get());
@@ -133,13 +137,6 @@ PointLocator::computeLocation(const CoordinateXY& p, const Geometry* geom)
             for(std::size_t i = 0, sz = mpo->getNumGeometries(); i < sz; ++i) {
                 const Polygon* p_po = mpo->getGeometryN(i);
                 updateLocationInfo(locate(p, p_po));
-            }
-            break;
-        }
-        case GEOS_GEOMETRYCOLLECTION: {
-            const GeometryCollection* col = static_cast<const GeometryCollection*>(geom);
-            for(const auto & g2 : *col) {
-                computeLocation(p, g2.get());
             }
             break;
         }
