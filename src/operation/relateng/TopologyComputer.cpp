@@ -326,12 +326,18 @@ TopologyComputer::addPointOnGeometry(bool isPointA, Location locTarget, int dimT
         //updateDim(isGeomA, Location::EXTERIOR, locTarget, Dimension::P);
         return;
     case Dimension::A:
-        /**
-         * If a point intersects an area target, then the area interior and boundary
-         * must extend beyond the point and thus interact with its exterior.
-         */
-        updateDim(isPointA, Location::EXTERIOR, Location::INTERIOR, Dimension::A);
-        updateDim(isPointA, Location::EXTERIOR, Location::BOUNDARY, Dimension::L);
+        // CHANGE FROM JTS: initExteriorDims handles point-only sources, and
+        // exterior points must not constrain E/I or E/B when other components
+        // cover the target. An effective point inside or on the boundary of a
+        // target area still guarantees its punctured neighborhood lies in the
+        // source exterior.
+        if (locTarget == Location::INTERIOR) {
+            updateDim(isPointA, Location::EXTERIOR, Location::INTERIOR, Dimension::A);
+        }
+        else if (locTarget == Location::BOUNDARY) {
+            updateDim(isPointA, Location::EXTERIOR, Location::INTERIOR, Dimension::A);
+            updateDim(isPointA, Location::EXTERIOR, Location::BOUNDARY, Dimension::L);
+        }
         return;
     }
     throw IllegalStateException("Unknown target dimension: " + std::to_string(dimTarget));
