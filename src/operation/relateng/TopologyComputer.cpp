@@ -326,12 +326,8 @@ TopologyComputer::addPointOnGeometry(bool isPointA, Location locTarget, int dimT
         //updateDim(isGeomA, Location::EXTERIOR, locTarget, Dimension::P);
         return;
     case Dimension::A:
-        /**
-         * If a point intersects an area target, then the area interior and boundary
-         * must extend beyond the point and thus interact with its exterior.
-         */
-        updateDim(isPointA, Location::EXTERIOR, Location::INTERIOR, Dimension::A);
-        updateDim(isPointA, Location::EXTERIOR, Location::BOUNDARY, Dimension::L);
+        // initExteriorDims handles point-only sources. Other components
+        // of a collection may cover the boundary or the entire area.
         return;
     }
     throw IllegalStateException("Unknown target dimension: " + std::to_string(dimTarget));
