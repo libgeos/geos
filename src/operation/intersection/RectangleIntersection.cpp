@@ -30,6 +30,7 @@
 #include <geos/geom/Location.h>
 #include <geos/util/UnsupportedOperationException.h>
 #include <geos/util.h>
+#include <algorithm>
 #include <list>
 #include <stdexcept>
 
@@ -134,6 +135,22 @@ RectangleIntersection::clip_point(const geom::Point* g,
     }
 }
 
+// Check the original segment before clipping can round a point contact
+// into a line along an edge. A constant ordinate may lie on the edge.
+inline bool
+segment_may_overlap(const Coordinate& a, const Coordinate& b, const Rectangle& rect)
+{
+    auto overlaps = [](double u, double v, double lo, double hi) {
+        if(u == v) {
+            return lo <= u && u <= hi;
+        }
+        return std::min(u, v) < hi && std::max(u, v) > lo;
+    };
+    return overlaps(a.x, b.x, rect.xmin(), rect.xmax()) &&
+           overlaps(a.y, b.y, rect.ymin(), rect.ymax());
+}
+
+template<bool KeepBoundary>
 bool
 RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
         RectangleIntersectionBuilder& parts,
@@ -209,6 +226,11 @@ RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
             z = cs[i].z;
             pos = rect.position(x, y);
 
+            if(KeepBoundary && pos != Rectangle::Inside &&
+                    !segment_may_overlap(cs[i - 1], cs[i], rect)) {
+                continue;
+            }
+
             // Handle all possible cases
             x0 = cs[i - 1].x;
             y0 = cs[i - 1].y;
@@ -235,7 +257,7 @@ RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
                 if(different(x0, y0, x, y) &&		// discard corners etc
                         Rectangle::onEdge(prev_pos) &&		// discard if does not intersect rect
                         Rectangle::onEdge(pos) &&
-                        !Rectangle::onSameEdge(prev_pos, pos)	// discard if travels along edge
+                        (KeepBoundary || !Rectangle::onSameEdge(prev_pos, pos))
                   ) {
                     auto coords = detail::make_unique<geom::CoordinateSequence>(2u);
                     coords->setAt(Coordinate(x0, y0, z0), 0);
@@ -248,18 +270,12 @@ RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
 
             }
             else {
-                // From outside to edge. If the edge we hit first when
-                // following the line is not the edge we end at, then
-                // clearly we must go through the rectangle and hence
-                // a start point must be set.
-
+                // From outside to edge. Keep a positive-length segment if
+                // it crosses the interior or if boundary segments are allowed.
                 Rectangle::Position newpos = rect.position(x0, y0);
-                if(!Rectangle::onSameEdge(pos, newpos)) {
+                if(KeepBoundary ? different(x0, y0, x, y) :
+                        !Rectangle::onSameEdge(pos, newpos)) {
                     add_start = true;
-                }
-                else {
-                    // we ignore the travel along the edge and continue
-                    // the main loop at the last edge point
                 }
             }
         }
@@ -271,6 +287,13 @@ RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
             // while iterating until we go strictly outside
 
             auto start_index = i;			// 1st valid original point
+            if(KeepBoundary && Rectangle::onEdge(pos) && !add_start) {
+                // A repeated boundary point is still only a point contact.
+                while(i + 1 < n && !different(x, y, cs[i + 1].x, cs[i + 1].y)) {
+                    ++i;
+                }
+            }
+            auto segment_start = i;
             bool go_outside = false;
 
             while(!go_outside && ++i < n) {
@@ -291,14 +314,16 @@ RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
                     clip_to_edges(x, y, z, cs[i - 1].x, cs[i - 1].y, cs[i - 1].z, rect);
                     pos = rect.position(x, y);
 
-                    // Does the line exit through the inside of the box?
-
-                    bool through_box = (different(x, y, cs[i].x, cs[i].y) &&
-                                        !Rectangle::onSameEdge(prev_pos, pos));
+                    // Does the line have a segment leading to the boundary?
+                    bool add_end = KeepBoundary ?
+                                   different(x, y, cs[i - 1].x, cs[i - 1].y) &&
+                                   (prev_pos == Rectangle::Inside || segment_may_overlap(cs[i - 1], cs[i], rect)) :
+                                   different(x, y, cs[i].x, cs[i].y) &&
+                                   !Rectangle::onSameEdge(prev_pos, pos);
 
                     // Output a LineString if it at least one segment long
 
-                    if(start_index < i - 1 || add_start || through_box) {
+                    if((KeepBoundary ? segment_start : start_index) < i - 1 || add_start || add_end) {
                         auto coords = detail::make_unique<CoordinateSequence>();
                         if(add_start) {
                             coords->add(Coordinate(x0, y0, z0));
@@ -308,7 +333,7 @@ RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
                         coords->add(cs.begin() + static_cast<long>(start_index),
                                     cs.begin() + static_cast<long>(i));
 
-                        if(through_box) {
+                        if(add_end) {
                             coords->add(Coordinate(x, y, z));
                         }
 
@@ -319,7 +344,7 @@ RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
                 }
                 else {
                     // on same edge?
-                    if(Rectangle::onSameEdge(prev_pos, pos)) {
+                    if(!KeepBoundary && Rectangle::onSameEdge(prev_pos, pos)) {
                         // Nothing to output if we haven't been elsewhere
                         if(start_index < i - 1 || add_start) {
                         auto coords = detail::make_unique<CoordinateSequence>();
@@ -346,15 +371,13 @@ RectangleIntersection::clip_linestring_parts(const geom::LineString* gi,
                 }
             }
 
-            // Was everything in? If so, generate no output but return true in this case only
-            if(start_index == 0 && i >= n) {
+            // Clone a fully covered input, unless it only touches the boundary at one point.
+            if(start_index == 0 && i >= n && (!KeepBoundary || segment_start < i - 1)) {
                 return true;
             }
 
-            // Flush the last line segment if data ended and there is something to flush
-
-            if(!go_outside &&						// meaning data ended
-                    (start_index < i - 1 || add_start)) {	// meaning something has to be generated
+            // Flush the last line segment if data ended.
+            if(!go_outside && ((KeepBoundary ? segment_start : start_index) < i - 1 || add_start)) {
                 auto coords = detail::make_unique<CoordinateSequence>();
                 //geom::LineString * line = new geom::LineString();
                 if(add_start) {
@@ -562,7 +585,8 @@ RectangleIntersection::clip_polygon(const geom::Polygon* g,
 void
 RectangleIntersection::clip_linestring(const geom::LineString* g,
                                        RectangleIntersectionBuilder& parts,
-                                       const Rectangle& rect)
+                                       const Rectangle& rect,
+                                       bool keep_boundary)
 {
     if(g == nullptr || g->isEmpty()) {
         return;
@@ -570,7 +594,10 @@ RectangleIntersection::clip_linestring(const geom::LineString* g,
 
     // If everything was in, just clone the original
 
-    if(clip_linestring_parts(g, parts, rect)) {
+    bool fully_inside = keep_boundary ?
+                        clip_linestring_parts<true>(g, parts, rect) :
+                        clip_linestring_parts(g, parts, rect);
+    if(fully_inside) {
         parts.add(g->clone().release());
     }
 
@@ -592,14 +619,15 @@ RectangleIntersection::clip_multipoint(const geom::MultiPoint* g,
 void
 RectangleIntersection::clip_multilinestring(const geom::MultiLineString* g,
         RectangleIntersectionBuilder& parts,
-        const Rectangle& rect)
+        const Rectangle& rect,
+        bool keep_boundary)
 {
     if(g == nullptr || g->isEmpty()) {
         return;
     }
 
     for(std::size_t i = 0, n = g->getNumGeometries(); i < n; ++i) {
-        clip_linestring(g->getGeometryN(i), parts, rect);
+        clip_linestring(g->getGeometryN(i), parts, rect, keep_boundary);
     }
 }
 
@@ -648,10 +676,11 @@ RectangleIntersection::clip_geom(const geom::Geometry* g,
         return clip_multipoint(p2, parts, rect);
     }
     else if(const LineString* p3 = dynamic_cast<const geom::LineString*>(g)) {
-        return clip_linestring(p3, parts, rect);
+        // Only ordinary clipping keeps line segments on the rectangle boundary.
+        return clip_linestring(p3, parts, rect, keep_polygons);
     }
     else if(const MultiLineString* p4 = dynamic_cast<const geom::MultiLineString*>(g)) {
-        return clip_multilinestring(p4, parts, rect);
+        return clip_multilinestring(p4, parts, rect, keep_polygons);
     }
     else if(const Polygon* p5 = dynamic_cast<const geom::Polygon*>(g)) {
         return clip_polygon(p5, parts, rect, keep_polygons);

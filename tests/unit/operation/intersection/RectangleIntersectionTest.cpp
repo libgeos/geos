@@ -959,7 +959,7 @@ template<> template<> void object::test<81>
 {
     doClipTest(
         "LINESTRING (0 3,0 5,0 7)",
-        "GEOMETRYCOLLECTION EMPTY",
+        "LINESTRING (0 3,0 5,0 7)",
         Rectangle(0, 0, 10, 10)
     );
 }
@@ -970,7 +970,7 @@ template<> template<> void object::test<82>
 {
     doClipTest(
         "LINESTRING (0 3,0 5,-1 7)",
-        "GEOMETRYCOLLECTION EMPTY",
+        "LINESTRING (0 3,0 5)",
         Rectangle(0, 0, 10, 10)
     );
 }
@@ -981,7 +981,7 @@ template<> template<> void object::test<83>
 {
     doClipTest(
         "LINESTRING (0 3,0 5,2 7)",
-        "LINESTRING (0 5,2 7)",
+        "LINESTRING (0 3,0 5,2 7)",
         Rectangle(0, 0, 10, 10)
     );
 }
@@ -1003,7 +1003,7 @@ template<> template<> void object::test<85>
 {
     doClipTest(
         "LINESTRING (3 3,0 3,0 5,2 7)",
-        "MULTILINESTRING ((3 3,0 3),(0 5,2 7))",
+        "LINESTRING (3 3,0 3,0 5,2 7)",
         Rectangle(0, 0, 10, 10)
     );
 }
