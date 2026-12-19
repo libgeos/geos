@@ -728,5 +728,43 @@ void object::test<35>()
     ensure_equals(static_cast<const Polygon*>(buffered.get())->getNumInteriorRing(), 0u);
 }
 
+template<>
+template<>
+void object::test<36>()
+{
+    set_test_name("mitre buffer remains valid when floating-point noding needs iteration");
+
+    auto minimal = wktreader.read(
+        "POLYGON ((412296.71017229464 3756111.8093616399, "
+        "412346.30981545645 3756094.917046594, "
+        "412298.91675710306 3756095.3212517826, "
+        "412298.9213520831 3756095.2999999998, "
+        "412296.79031482688 3756095.2999999998, "
+        "412296.71017229464 3756111.8093616399))");
+
+    BufferParameters paramsDefault;
+    paramsDefault.setJoinStyle(BufferParameters::JOIN_MITRE);
+    paramsDefault.setMitreLimit(2.0);
+
+    auto resMinimal = BufferOp::bufferOp(minimal.get(), 2.0, paramsDefault);
+    checkValidPolygon(*resMinimal);
+    // The reduced-precision fallback would snap the mitre to 412350.48467.
+    ensure_equals("Mitre X", resMinimal->getEnvelopeInternal()->getMaxX(), 412350.48466828547, 1e-7);
+
+    auto geom = wktreader.read(
+        "MULTIPOLYGON (((412296.71017229463905096 3756111.80936163989827037, "
+        "412346.39029745210427791 3756111.41585569828748703, "
+        "412346.30981545645045117 3756094.91704659396782517, "
+        "412298.91675710305571556 3756095.32125178258866072, "
+        "412298.92135208309628069 3756095.29999999981373549, "
+        "412296.790314826881513 3756095.29999999981373549, "
+        "412296.71017229463905096 3756111.80936163989827037)))");
+
+    BufferParameters paramsSquare = paramsDefault;
+    paramsSquare.setEndCapStyle(BufferParameters::CAP_SQUARE);
+
+    auto result = BufferOp::bufferOp(geom.get(), 2.0, paramsSquare);
+    checkValidPolygon(*result);
+}
 
 } // namespace tut
