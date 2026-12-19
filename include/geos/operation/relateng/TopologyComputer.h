@@ -22,6 +22,9 @@
 
 // Forward declarations
 namespace geos {
+namespace algorithm {
+    class LineIntersector;
+}
 namespace operation {
 namespace relateng {
     class NodeSection;
@@ -77,8 +80,9 @@ private:
      *
      * @param a the section for geometry A
      * @param b the section for geometry B
+     * @param li the current segment intersection
      */
-    void updateIntersectionAB(const NodeSection* a, const NodeSection* b);
+    void updateIntersectionAB(const NodeSection* a, const NodeSection* b, const algorithm::LineIntersector& li);
 
     /**
      * Updates topology for an AB Area-Area crossing node.
@@ -98,8 +102,9 @@ private:
      *
      * @param a the section for geometry A
      * @param b the section for geometry B
+     * @param li the current segment intersection
      */
-    void updateNodeLocation(const NodeSection* a, const NodeSection* b);
+    void updateNodeLocation(const NodeSection* a, const NodeSection* b, const algorithm::LineIntersector& li);
 
     void addNodeSections(NodeSection* ns0, NodeSection* ns1);
 
@@ -185,7 +190,7 @@ public:
      */
     void finish();
 
-    void addIntersection(NodeSection* a, NodeSection* b);
+    void addIntersection(NodeSection* a, NodeSection* b, const algorithm::LineIntersector& li);
 
     void addPointOnPointInterior(const CoordinateXY* pt);
 

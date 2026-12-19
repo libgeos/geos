@@ -29,6 +29,7 @@
 // Forward declarations
 namespace geos {
 namespace algorithm {
+    class LineIntersector;
     namespace locate {
         // class PointOnGeometryLocator;
     }
@@ -117,6 +118,8 @@ public:
     void init(const Geometry* p_geom);
 
     bool hasBoundary() const;
+
+    bool isCrossingOnBoundary(const algorithm::LineIntersector& li) const;
 
     void extractElements(const Geometry* geom);
 

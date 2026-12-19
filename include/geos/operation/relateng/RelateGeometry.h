@@ -29,6 +29,9 @@
 
 // Forward declarations
 namespace geos {
+namespace algorithm {
+    class LineIntersector;
+}
 namespace geom {
     class CoordinateSequence;
     class Envelope;
@@ -258,6 +261,12 @@ public:
      * @return true if the geometry has polygonal topology
      */
     bool isPolygonal() const;
+
+    bool isLineal() const {
+        return hasLines && !hasPoints && !hasAreas;
+    }
+
+    bool isCrossingOnBoundary(const algorithm::LineIntersector& li);
 
     bool isEmpty() const;
 

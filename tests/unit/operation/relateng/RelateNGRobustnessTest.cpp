@@ -6,6 +6,10 @@
 
 // geos
 #include "RelateNGTest.h"
+#include <geos/geom/GeometryFactory.h>
+#include <geos/geom/IntersectionMatrix.h>
+#include <geos/io/WKBReader.h>
+#include <sstream>
 
 using namespace geos::geom;
 using namespace geos::operation::relateng;
@@ -18,7 +22,47 @@ namespace tut {
 //
 
 // Common data used by all tests
-struct test_relatengrobuestness_data : test_relateng_support {};
+struct test_relatengrobuestness_data : test_relateng_support {
+    void checkLineBoundaryRule(const Geometry* a, const Geometry* b,
+        const geos::algorithm::BoundaryNodeRule& rule, const std::string& expected)
+    {
+        auto im = RelateNG::relate(a, b, rule);
+        ensure_equals("RelateNG::relate(rule)", im->toString(), expected);
+    }
+
+    void checkLineBoundaryPair(const Geometry* a, const Geometry* b, const std::string& expected)
+    {
+        checkLineBoundaryRule(a, b, geos::algorithm::BoundaryNodeRule::getBoundaryRuleMod2(), expected);
+        IntersectionMatrix im(expected);
+        ensure_equals("a->relate(b)", a->relate(b)->toString(), expected);
+        ensure_equals("a->intersects(b)", a->intersects(b), im.isIntersects());
+        ensure_equals("a->crosses(b)", a->crosses(b), im.isCrosses(1, 1));
+        ensure_equals("a->touches(b)", a->touches(b), im.isTouches(1, 1));
+        ensure_equals("RelateNG::intersects", RelateNG::intersects(a, b), im.isIntersects());
+        ensure_equals("RelateNG::crosses", RelateNG::crosses(a, b), im.isCrosses(1, 1));
+        ensure_equals("RelateNG::touches", RelateNG::touches(a, b), im.isTouches(1, 1));
+        ensure_equals("RelateNG::prepare crosses", RelateNG::prepare(a)->crosses(b), im.isCrosses(1, 1));
+        checkPrepared(a, b);
+    }
+
+    void checkLineBoundaryOrders(const Geometry* a, const Geometry* b, const std::string& expected)
+    {
+        IntersectionMatrix im(expected);
+        im.transpose();
+        std::string transposed = im.toString();
+
+        auto aRev = a->reverse();
+        auto bRev = b->reverse();
+        const Geometry* aVars[] = { a, aRev.get() };
+        const Geometry* bVars[] = { b, bRev.get() };
+        for (const Geometry* x : aVars) {
+            for (const Geometry* y : bVars) {
+                checkLineBoundaryPair(x, y, expected);
+                checkLineBoundaryPair(y, x, transposed);
+            }
+        }
+    }
+};
 
 
 typedef test_group<test_relatengrobuestness_data> group;
@@ -277,6 +321,78 @@ void object::test<20> ()
     checkRelate(a, b, "2F2101212");
     checkIntersectsDisjoint(a, b, true);
 }
-  
+
+// https://github.com/libgeos/geos/issues/1540
+// https://github.com/locationtech/jts/issues/1237
+// https://trac.osgeo.org/postgis/ticket/6137
+// testSharedEndpointJTS1237
+template<>
+template<>
+void object::test<21> ()
+{
+    geos::io::WKBReader reader;
+    std::istringstream sa(
+        "0102000020A2100000030000005163B45884333540352259FDE66A5140"
+        "6043FEC3BA333540C0BFF081E66A5140831D215B88333540107B41F4E66A5140");
+    std::istringstream sb(
+        "0102000020A210000002000000685E205B88333540B7363CF4E66A5140"
+        "831D215B88333540107B41F4E66A5140");
+    auto a = reader.readHEX(sa);
+    auto b = reader.readHEX(sb);
+
+    checkLineBoundaryOrders(a.get(), b.get(), "0F1F00102");
+
+    auto extra = r.read("LINESTRING (-2 -2, -1 -1)");
+    std::vector<std::unique_ptr<Geometry>> parts;
+    parts.push_back(a->clone());
+    parts.push_back(std::move(extra));
+    auto multi = a->getFactory()->createMultiLineString(std::move(parts));
+    checkLineBoundaryOrders(multi.get(), b.get(), "0F1F00102");
+
+    checkLineBoundaryRule(a.get(), b.get(), geos::algorithm::BoundaryNodeRule::getBoundaryEndPoint(), "0F1F00102");
+    checkLineBoundaryRule(a.get(), b.get(), geos::algorithm::BoundaryNodeRule::getBoundaryMonovalentEndPoint(), "0F1F00102");
+    checkLineBoundaryRule(a.get(), b.get(), geos::algorithm::BoundaryNodeRule::getBoundaryMultivalentEndPoint(), "0F1FFF1F2");
+}
+
+// testProperCrossingNearSharedEndpoint
+template<>
+template<>
+void object::test<22> ()
+{
+    auto a = r.read("LINESTRING (0.5 0.5000000000000001, 1.25 1.25, 1 1)");
+    auto b = r.read("LINESTRING (1 2, 1 1)");
+    checkLineBoundaryOrders(a.get(), b.get(), "0F1F00102");
+}
+
+// testCrossingAtActualBoundary
+template<>
+template<>
+void object::test<23> ()
+{
+    auto a = r.read("MULTILINESTRING ((-1 0, 1 0), (0 0, 1 1))");
+    auto b = r.read("MULTILINESTRING ((0 -1, 0 1), (0 0, -1 -1))");
+    checkLineBoundaryOrders(a.get(), b.get(), "FF1F00102");
+}
+
+// testSingleSnappedEndpointJTS270
+template<>
+template<>
+void object::test<24> ()
+{
+    auto a = r.read("LINESTRING (0 0, -10 0.0000000000000012)");
+    auto b = r.read("LINESTRING (-9.999143275740073 -0.1308959557133398, -10 0.0000000000001054)");
+    checkLineBoundaryOrders(a.get(), b.get(), "FF10F0102");
+}
+
+// testEndpointOnly
+template<>
+template<>
+void object::test<25> ()
+{
+    auto a = r.read("LINESTRING (0 0, 1 1, 2 0)");
+    auto b = r.read("LINESTRING (2 0, 3 1)");
+    checkLineBoundaryOrders(a.get(), b.get(), "FF1F00102");
+}
+
 
 } // namespace tut

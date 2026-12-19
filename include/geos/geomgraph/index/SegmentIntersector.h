@@ -82,6 +82,8 @@ private:
     bool isBoundaryPoint(algorithm::LineIntersector* li,
                          std::vector<Node*>* tstBdyNodes);
 
+    bool isCrossingAtSharedBoundary();
+
 public:
 
     static bool isAdjacentSegments(std::size_t i1, size_t i2)

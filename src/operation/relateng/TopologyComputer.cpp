@@ -13,6 +13,7 @@
  *
  **********************************************************************/
 
+#include <geos/algorithm/LineIntersector.h>
 #include <geos/algorithm/PolygonNodeTopology.h>
 #include <geos/geom/Dimension.h>
 #include <geos/geom/Location.h>
@@ -28,6 +29,7 @@
 #include <sstream>
 
 
+using geos::algorithm::LineIntersector;
 using geos::algorithm::PolygonNodeTopology;
 using geos::geom::Coordinate;
 using geos::geom::CoordinateXY;
@@ -226,7 +228,7 @@ TopologyComputer::getNodeSections(const CoordinateXY& nodePt)
 
 /* public */
 void
-TopologyComputer::addIntersection(NodeSection* a, NodeSection* b)
+TopologyComputer::addIntersection(NodeSection* a, NodeSection* b, const LineIntersector& li)
 {
     // add edges to node to allow full topology evaluation later
     // we run this first (unlike JTS) in case the subsequent test throws
@@ -236,19 +238,19 @@ TopologyComputer::addIntersection(NodeSection* a, NodeSection* b)
     addNodeSections(a, b);
 
     if (! a->isSameGeometry(b)) {
-        updateIntersectionAB(a, b);
+        updateIntersectionAB(a, b, li);
     }
 }
 
 
 /* private */
 void
-TopologyComputer::updateIntersectionAB(const NodeSection* a, const NodeSection* b)
+TopologyComputer::updateIntersectionAB(const NodeSection* a, const NodeSection* b, const LineIntersector& li)
 {
     if (NodeSection::isAreaArea(*a, *b)) {
         updateAreaAreaCross(a, b);
     }
-    updateNodeLocation(a, b);
+    updateNodeLocation(a, b, li);
 }
 
 
@@ -268,12 +270,20 @@ TopologyComputer::updateAreaAreaCross(const NodeSection* a, const NodeSection* b
 
 /* private */
 void
-TopologyComputer::updateNodeLocation(const NodeSection* a, const NodeSection* b)
+TopologyComputer::updateNodeLocation(const NodeSection* a, const NodeSection* b, const LineIntersector& li)
 {
     const CoordinateXY& pt = a->nodePt();
     Location locA = geomA.locateNode(&pt, a->getPolygonal());
     Location locB = geomB.locateNode(&pt, b->getPolygonal());
     updateDim(locA, locB, Dimension::P);
+    // A proper crossing can round to a genuine shared endpoint (JTS #1237).
+    // A proper crossing is distinct from either segment's endpoints.
+    if (locA == Location::BOUNDARY && locB == Location::BOUNDARY && li.isProper()
+        && (!li.isInteriorIntersection(0) || !li.isInteriorIntersection(1))
+        && geomA.isLineal() && geomB.isLineal()
+        && !geomA.isCrossingOnBoundary(li) && !geomB.isCrossingOnBoundary(li)) {
+        updateDim(Location::INTERIOR, Location::INTERIOR, Dimension::P);
+    }
 }
 
 /* private */

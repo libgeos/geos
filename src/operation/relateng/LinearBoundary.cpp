@@ -14,6 +14,8 @@
  **********************************************************************/
 
 #include <geos/algorithm/BoundaryNodeRule.h>
+#include <geos/algorithm/LineIntersector.h>
+#include <geos/algorithm/PointLocation.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/CoordinateSequence.h>
 #include <geos/geom/LineString.h>
@@ -24,6 +26,9 @@
 #include <set>
 
 using geos::algorithm::BoundaryNodeRule;
+using geos::algorithm::LineIntersector;
+using geos::algorithm::PointLocation;
+using geos::geom::Coordinate;
 using geos::geom::CoordinateXY;
 using geos::geom::CoordinateSequence;
 using geos::geom::LineString;
@@ -61,6 +66,33 @@ bool
 LinearBoundary::hasBoundary() const
 {
     return m_hasBoundary;
+}
+
+/* public */
+bool
+LinearBoundary::isCrossingOnBoundary(const LineIntersector& li) const
+{
+    if (!m_hasBoundary) {
+        return false;
+    }
+    const CoordinateXY* a0 = li.getEndpoint(0, 0);
+    const CoordinateXY* a1 = li.getEndpoint(0, 1);
+    const CoordinateXY* b0 = li.getEndpoint(1, 0);
+    const CoordinateXY* b1 = li.getEndpoint(1, 1);
+    for (const auto& pair : m_vertexDegree) {
+        if (!m_boundaryNodeRule.isInBoundary(pair.second)) {
+            continue;
+        }
+        const CoordinateXY* p = pair.first;
+        if (li.isIntersection(Coordinate(*p))) {
+            continue;
+        }
+        if (PointLocation::isOnSegment(*p, *a0, *a1)
+            && PointLocation::isOnSegment(*p, *b0, *b1)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /* public */
