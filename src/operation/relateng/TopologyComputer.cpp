@@ -13,6 +13,7 @@
  *
  **********************************************************************/
 
+#include <geos/algorithm/LineIntersector.h>
 #include <geos/algorithm/PolygonNodeTopology.h>
 #include <geos/geom/Dimension.h>
 #include <geos/geom/Location.h>
@@ -28,6 +29,7 @@
 #include <sstream>
 
 
+using geos::algorithm::LineIntersector;
 using geos::algorithm::PolygonNodeTopology;
 using geos::geom::Coordinate;
 using geos::geom::CoordinateXY;
@@ -165,6 +167,9 @@ void
 TopologyComputer::updateDim(Location locA, Location locB, int dimension)
 {
     //std::cout << toSymbol(locA) << toSymbol(locB) << " <- " << dimension << std::endl;
+    if (locA == Location::INTERIOR && locB == Location::INTERIOR && dimension >= Dimension::P) {
+        hasInteriorInterior = true;
+    }
     predicate.updateDimension(locA, locB, dimension);
 }
 
@@ -226,7 +231,7 @@ TopologyComputer::getNodeSections(const CoordinateXY& nodePt)
 
 /* public */
 void
-TopologyComputer::addIntersection(NodeSection* a, NodeSection* b)
+TopologyComputer::addIntersection(NodeSection* a, NodeSection* b, const LineIntersector& li)
 {
     // add edges to node to allow full topology evaluation later
     // we run this first (unlike JTS) in case the subsequent test throws
@@ -236,19 +241,19 @@ TopologyComputer::addIntersection(NodeSection* a, NodeSection* b)
     addNodeSections(a, b);
 
     if (! a->isSameGeometry(b)) {
-        updateIntersectionAB(a, b);
+        updateIntersectionAB(a, b, li);
     }
 }
 
 
 /* private */
 void
-TopologyComputer::updateIntersectionAB(const NodeSection* a, const NodeSection* b)
+TopologyComputer::updateIntersectionAB(const NodeSection* a, const NodeSection* b, const LineIntersector& li)
 {
     if (NodeSection::isAreaArea(*a, *b)) {
         updateAreaAreaCross(a, b);
     }
-    updateNodeLocation(a, b);
+    updateNodeLocation(a, b, li);
 }
 
 
@@ -268,12 +273,23 @@ TopologyComputer::updateAreaAreaCross(const NodeSection* a, const NodeSection* b
 
 /* private */
 void
-TopologyComputer::updateNodeLocation(const NodeSection* a, const NodeSection* b)
+TopologyComputer::updateNodeLocation(const NodeSection* a, const NodeSection* b, const LineIntersector& li)
 {
     const CoordinateXY& pt = a->nodePt();
     Location locA = geomA.locateNode(&pt, a->getPolygonal());
     Location locB = geomB.locateNode(&pt, b->getPolygonal());
     updateDim(locA, locB, Dimension::P);
+    // The crossing is interior to both segments, so record I/I in addition to
+    // the boundary node unless a boundary vertex lies on both segments.
+    // CHANGE FROM JTS: handles crossings rounded to any shared boundary vertex
+    // and collections whose points are all covered by lines.
+    if (!hasInteriorInterior &&
+        locA == Location::BOUNDARY && locB == Location::BOUNDARY &&
+        li.isProper() &&
+        geomA.isEffectivelyLineal() && geomB.isEffectivelyLineal() &&
+        !geomA.isCrossingOnBoundary(li) && !geomB.isCrossingOnBoundary(li)) {
+        updateDim(Location::INTERIOR, Location::INTERIOR, Dimension::P);
+    }
 }
 
 /* private */

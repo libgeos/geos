@@ -29,6 +29,9 @@
 
 // Forward declarations
 namespace geos {
+namespace algorithm {
+    class LineIntersector;
+}
 namespace geom {
     class CoordinateSequence;
     class Envelope;
@@ -258,6 +261,14 @@ public:
      * @return true if the geometry has polygonal topology
      */
     bool isPolygonal() const;
+
+    // CHANGE FROM JTS: treat collections without areas whose points are all
+    // covered by lines as effectively lineal for rounded-crossing handling.
+    bool isEffectivelyLineal() {
+        return hasLines && !hasAreas && (!hasPoints || getEffectivePoints().empty());
+    }
+
+    bool isCrossingOnBoundary(const algorithm::LineIntersector& li);
 
     bool isEmpty() const;
 
