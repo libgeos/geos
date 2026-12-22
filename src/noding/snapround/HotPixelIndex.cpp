@@ -17,6 +17,7 @@
 #include <geos/index/ItemVisitor.h>
 #include <geos/geom/CoordinateSequence.h>
 
+#include <numeric>
 #include <random>
 #include <algorithm> // for std::min and std::max
 #include <cassert>
@@ -77,22 +78,33 @@ HotPixelIndex::addRounded(const CoordinateXYZM& pRound)
     return hp;
 }
 
+// Break up spatially ordered input to avoid an unbalanced KdTree.
+// Use the same insertion order on every platform: the first point in a
+// pixel supplies its Z and M, and std::shuffle varies by standard library.
+static std::vector<std::size_t>
+shuffledIndices(std::size_t size)
+{
+    std::vector<std::size_t> indices(size);
+    std::iota(indices.begin(), indices.end(), std::size_t{0});
+
+    std::mt19937_64 engine;
+    for (std::size_t i = size; i > 1; --i) {
+        // Reject the incomplete final interval before reducing modulo i.
+        const auto limit = engine.max() - engine.max() % i;
+        auto draw = engine();
+        while (draw >= limit) {
+            draw = engine();
+        }
+        std::swap(indices[i - 1], indices[draw % i]);
+    }
+    return indices;
+}
+
 /*public*/
 void
 HotPixelIndex::add(const CoordinateSequence *pts)
 {
-    /*
-    * Add the points to the tree in random order
-    * to avoid getting an unbalanced tree from
-    * spatially autocorrelated coordinates
-    */
-    std::vector<std::size_t> idxs;
-    for (std::size_t i = 0, sz = pts->size(); i < sz; i++)
-        idxs.push_back(i);
-
-    std::random_device rd;
-    std::mt19937 g(rd());
-    std::shuffle(idxs.begin(), idxs.end(), g);
+    const auto idxs = shuffledIndices(pts->size());
 
     switch(pts->getCoordinateType()){
         case CoordinateType::XY:    for (auto i : idxs) { add(CoordinateXYZM(pts->getAt<CoordinateXY>(i)));   } break;
@@ -106,15 +118,7 @@ HotPixelIndex::add(const CoordinateSequence *pts)
 void
 HotPixelIndex::add(const std::vector<geom::Coordinate>& pts)
 {
-    std::vector<std::size_t> idxs;
-    for (std::size_t i = 0, sz = pts.size(); i < sz; i++)
-        idxs.push_back(i);
-
-    std::random_device rd;
-    std::mt19937 g(rd());
-    std::shuffle(idxs.begin(), idxs.end(), g);
-
-    for (auto i : idxs) {
+    for (auto i : shuffledIndices(pts.size())) {
         add(pts[i]);
     }
 }
