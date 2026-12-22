@@ -1,5 +1,5 @@
 ## Changes in 3.14.2
-2026-xx-xx
+2026-12-22
 
 - Fixes/Improvements:
   - Relax other floating-point exception handling with other compilers (GH-1333, Mike Taves)
