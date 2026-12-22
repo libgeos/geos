@@ -88,28 +88,25 @@ PointLocator::computeLocation(const CoordinateXY& p, const Geometry* geom)
             updateLocationInfo(locate(p, pt));
             break;
         }
-        case GEOS_LINESTRING: {
-            const LineString* ls = static_cast<const LineString*>(geom);
-            updateLocationInfo(locate(p, ls));
-            break;
-        }
+        case GEOS_LINESTRING:
         case GEOS_LINEARRING: {
-            const LineString* ls = static_cast<const LineString*>(geom);
+            const LineString* ls = detail::down_cast<const LineString*>(geom);
             updateLocationInfo(locate(p, ls));
             break;
         }
         case GEOS_CIRCULARSTRING: {
-            const CircularString* cs = static_cast<const CircularString*>(geom);
+            const CircularString* cs = detail::down_cast<const CircularString*>(geom);
             updateLocationInfo(locate(p, cs));
             break;
         }
         case GEOS_COMPOUNDCURVE: {
-            const CompoundCurve* cc = static_cast<const CompoundCurve*>(geom);
+            const CompoundCurve* cc = detail::down_cast<const CompoundCurve*>(geom);
             updateLocationInfo(locate(p, cc));
             break;
         }
-        case GEOS_POLYGON: {
-            const Polygon* po = static_cast<const Polygon*>(geom);
+        case GEOS_POLYGON:
+        case GEOS_CURVEPOLYGON: {
+            const Surface* po = static_cast<const Surface*>(geom);
             updateLocationInfo(locate(p, po));
             break;
         }
@@ -120,24 +117,12 @@ PointLocator::computeLocation(const CoordinateXY& p, const Geometry* geom)
             }
             break;
         }
-        case GEOS_MULTILINESTRING: {
-            const MultiLineString* mls = static_cast<const MultiLineString*>(geom);
-            for(std::size_t i = 0, sz = mls->getNumGeometries(); i < sz; ++i) {
-                const LineString* l = mls->getGeometryN(i);
-                updateLocationInfo(locate(p, l));
-            }
-            break;
-        }
-        case GEOS_MULTIPOLYGON: {
-            const MultiPolygon* mpo = static_cast<const MultiPolygon*>(geom);
-            for(std::size_t i = 0, sz = mpo->getNumGeometries(); i < sz; ++i) {
-                const Polygon* p_po = mpo->getGeometryN(i);
-                updateLocationInfo(locate(p, p_po));
-            }
-            break;
-        }
+        case GEOS_MULTICURVE:
+        case GEOS_MULTISURFACE:
+        case GEOS_MULTILINESTRING:
+        case GEOS_MULTIPOLYGON:
         case GEOS_GEOMETRYCOLLECTION: {
-            const GeometryCollection* col = static_cast<const GeometryCollection*>(geom);
+            const GeometryCollection* col = detail::down_cast<const GeometryCollection*>(geom);
             for(const auto & g2 : *col) {
                 computeLocation(p, g2.get());
             }
