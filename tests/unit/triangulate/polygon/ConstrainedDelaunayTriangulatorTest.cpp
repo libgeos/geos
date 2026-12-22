@@ -125,5 +125,15 @@ void object::test<6>()
         );
 }
 
+template<>
+template<>
+void object::test<7>()
+{
+    set_test_name("empty hole");
+    // see https://github.com/libgeos/geos/issues/1671
+
+    checkTri("POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0), EMPTY)",
+             "GEOMETRYCOLLECTION (POLYGON ((0 0, 0 1, 1 1, 0 0)), POLYGON ((1 1, 1 0, 0 0, 1 1)))");
+}
 
 } // namespace tut

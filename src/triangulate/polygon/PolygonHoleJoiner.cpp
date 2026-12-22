@@ -141,6 +141,10 @@ PolygonHoleJoiner::extractOrientedRings(const Polygon* polygon)
     shellRing = extractOrientedRing(polygon->getExteriorRing(), true);
     std::vector<const LinearRing*> holes = sortHoles(polygon);
     for (const LinearRing* hole : holes) {
+        if (hole->isEmpty()) {
+            continue;
+        }
+
         auto oHole = extractOrientedRing(hole, false);
         holeRings.emplace_back(oHole);
     }
