@@ -13,6 +13,8 @@
  **********************************************************************/
 
 
+#include <algorithm>
+
 #include <geos/algorithm/Distance.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/Geometry.h>
@@ -390,9 +392,15 @@ OffsetCurve::segmentMatchFrac(
         return -1.0;
     if (matchDistance < Distance::pointToSegment(p1, seg0, seg1))
         return -1.0;
-    //-- matched - determine position as fraction along segment
+    //-- A short end-cap segment may be within the distance tolerance even
+    //-- when its projection lies entirely beyond a raw segment endpoint.
     LineSegment seg(seg0, seg1);
-    return seg.segmentFraction(p0);
+    double start = seg.projectionFactor(p0);
+    if ((start <= 0 && seg.projectionFactor(p1) <= 0)
+        || (start >= 1 && seg.projectionFactor(p1) >= 1))
+        return -1.0;
+
+    return std::clamp(start, 0.0, 1.0);
 }
 
 
