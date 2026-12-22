@@ -606,4 +606,29 @@ void object::test<44> ()
     );
 }
 
+// An open offset should not include the round end-cap segments between
+// its endpoints, even when the gap is much smaller than the match tolerance.
+template<>
+template<>
+void object::test<45> ()
+{
+    auto line = wktreader.read("LINESTRING (50 0, 100 0, 100 -100, 0 -100, 0 0, 49.999999999 0)");
+    auto expected = wktreader.read("LINESTRING (50 -5, 95 -5, 95 -95, 5 -95, 5 -5, 49.999999999 -5)");
+
+    auto offset = OffsetCurve::getCurve(*line, -5);
+    ensure("right offset", offset->equalsExact(expected.get(), 1e-12));
+    auto reverseOffset = OffsetCurve::getCurve(*line->reverse(), 5);
+    ensure("reversed left offset", reverseOffset->equalsExact(expected->reverse().get(), 1e-12));
+}
+
+// An artificial closing segment can also split an otherwise contiguous offset.
+template<>
+template<>
+void object::test<46> ()
+{
+    checkOffsetCurve(
+        "LINESTRING (0 0, 1 0, 2 0.000000001)", -2,
+        "LINESTRING (0 -2, 1.000000002 -2, 2.000000002 -1.999999999)", 1e-12);
+}
+
 } // namespace tut2
