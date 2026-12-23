@@ -728,5 +728,15 @@ void object::test<35>()
     ensure_equals(static_cast<const Polygon*>(buffered.get())->getNumInteriorRing(), 0u);
 }
 
+// https://github.com/libgeos/geos/issues/1662
+template<>
+template<>
+void object::test<36>()
+{
+    auto result = buffer("POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0), (2 2, 8 2, 8 8, 2 8, 2 2))", 1e-15);
+    checkValidPolygon(*result);
+    checkNumHoles(*result, 1);
+    checkArea(*result, 64);
+}
 
 } // namespace tut

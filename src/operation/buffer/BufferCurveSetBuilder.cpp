@@ -19,7 +19,9 @@
  **********************************************************************/
 
 #include <geos/constants.h>
+#include <geos/algorithm/Area.h>
 #include <geos/algorithm/Distance.h>
+#include <geos/algorithm/Length.h>
 #include <geos/algorithm/Orientation.h>
 #include <geos/util/IllegalArgumentException.h>
 #include <geos/util/UnsupportedOperationException.h>
@@ -415,6 +417,12 @@ BufferCurveSetBuilder::isRingCurveInverted(
      */
     if (hasPointOnBuffer(inputRing, dist, curveRing))
       return false;
+
+    // Tiny offsets can round below the distance tolerance. A ring cannot
+    // erode completely if its area exceeds the area swept by a disk of
+    // radius dist along the ring (one disk plus a strip per segment).
+    const double maxSweptArea = MATH_PI * dist * dist + 2 * dist * algorithm::Length::ofLine(inputRing);
+    if (algorithm::Area::ofRing(inputRing) > maxSweptArea) return false;
 
     //-- curve is inverted, so discard it
     return true;
