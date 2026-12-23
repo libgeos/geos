@@ -4,6 +4,7 @@
 #include <tut/tut.hpp>
 // geos
 #include <geos_c.h>
+#include <geos/constants.h>
 // std
 #include <cstdio>
 #include <cstdlib>
@@ -413,6 +414,17 @@ void object::test<27>()
         0, 0, 5, 5,
         "LINESTRING(0 0,1 1,3 4,5 4)"
         );
+}
+
+template<>
+template<>
+void object::test<28>()
+{
+    set_test_name("invalid clipping rectangle");
+
+    input_ = fromWKT("POLYGON ((10 10, 0 10, 0 0, 10 0, 10 10))");
+    ensure("ymax = NaN", GEOSClipByRect(input_, 2, -5, 8, geos::DoubleNotANumber) == nullptr);
+    ensure("xmax < xmin",GEOSClipByRect(input_, 2, -5, 1, 10) == nullptr);
 }
 
 

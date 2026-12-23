@@ -34,7 +34,7 @@ Rectangle::Rectangle(double x1, double y1, double x2, double y2)
     , xMax(x2)
     , yMax(y2)
 {
-    if(xMin >= xMax || yMin >= yMax) {
+    if(!(xMin <= xMax && yMin <= yMax)) {
         throw util::IllegalArgumentException("Clipping rectangle must be non-empty");
     }
 }
