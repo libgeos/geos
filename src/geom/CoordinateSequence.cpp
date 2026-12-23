@@ -176,7 +176,9 @@ CoordinateSequence::add(const CoordinateSequence& cs, std::size_t from, std::siz
 void
 CoordinateSequence::add(const CoordinateSequence& cs)
 {
-    add(cs, 0, cs.size() - 1);
+    if (!cs.isEmpty()) {
+        add(cs, 0, cs.size() - 1);
+    }
 }
 
 void
