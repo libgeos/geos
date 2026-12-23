@@ -71,17 +71,15 @@ private:
 
     // Methods
 
-    static std::size_t addMonotoneChains(const SegmentString* segStr,
-        std::size_t chainId,
+    static void addMonotoneChains(const SegmentString* segStr,
         const Envelope* env,
         std::vector<MonotoneChain>& chains);
 
-    static std::vector<MonotoneChain> createMonotoneChains(std::vector<const SegmentString*>& edges) {
-        return createMonotoneChains(edges, 0, nullptr);
+    static std::vector<MonotoneChain> createMonotoneChains(const std::vector<const SegmentString*>& edges) {
+        return createMonotoneChains(edges, nullptr);
     }
 
-    static std::vector<MonotoneChain> createMonotoneChains(std::vector<const SegmentString*>& segStrings,
-        std::size_t chainId,
+    static std::vector<MonotoneChain> createMonotoneChains(const std::vector<const SegmentString*>& segStrings,
         const Envelope* env);
 
     static std::vector<const MonotoneChain *> extractChains(const std::vector<MonotoneChain> &chains, const Envelope *env);

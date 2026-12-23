@@ -19,7 +19,6 @@
 #include <geos/operation/relateng/EdgeSegmentIntersector.h>
 #include <geos/operation/relateng/EdgeSetIntersector.h>
 #include <geos/operation/relateng/EdgeSegmentOverlapAction.h>
-#include <geos/operation/relateng/RelateSegmentString.h>
 #include <geos/index/chain/MonotoneChain.h>
 #include <geos/index/chain/MonotoneChainBuilder.h>
 #include <geos/util/Interrupt.h>
@@ -38,32 +37,27 @@ namespace relateng {  // geos.operation.relateng
 
 
 /* private */
-std::size_t
-EdgeSetIntersector::addMonotoneChains(const SegmentString* segStr, std::size_t chainId, const Envelope* envelope, std::vector<MonotoneChain>& chains)
+void
+EdgeSetIntersector::addMonotoneChains(const SegmentString* segStr, const Envelope* envelope, std::vector<MonotoneChain>& chains)
 {
     std::vector<MonotoneChain> segChains;
     MonotoneChainBuilder::getChains(segStr->getCoordinates().get(), const_cast<SegmentString*>(segStr), segChains);
 
     for (MonotoneChain& mc : segChains) {
         if (envelope == nullptr || envelope->intersects(mc.getEnvelope())) {
-            //mc.setId(chainId);
             chains.push_back(mc);
-            chainId++;
         }
     }
-
-    return chainId;
 }
 
 /* private static */
 std::vector<MonotoneChain>
-EdgeSetIntersector::createMonotoneChains(std::vector<const SegmentString*>& segStrings,
-    std::size_t chainId,
+EdgeSetIntersector::createMonotoneChains(const std::vector<const SegmentString*>& segStrings,
     const Envelope* envelope)
 {
     std::vector<MonotoneChain> chains;
     for (const SegmentString* ss : segStrings) {
-        chainId = addMonotoneChains(ss, chainId + 1, envelope, chains);
+        addMonotoneChains(ss, envelope, chains);
     }
     return chains;
 }
@@ -95,11 +89,7 @@ EdgeSetIntersector::process(std::vector<const SegmentString*>& edgesB, const Env
         return;
     }
 
-    /**
-     * Ensure B chain ids are unique by sequentially ordering them above all A chains.
-     */
-    auto chainIdBase = monoChainsA.size() + 1;
-    auto chainsB = createMonotoneChains(edgesB, chainIdBase, constraintEnv);
+    auto chainsB = createMonotoneChains(edgesB, constraintEnv);
     if (chainsB.empty()) {
         return;
     }
