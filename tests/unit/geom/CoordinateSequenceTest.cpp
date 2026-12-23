@@ -1674,5 +1674,21 @@ void object::test<64>()
     ensure_equals_xyz(seq.getAt<Coordinate>(1), Coordinate(3, 4, DoubleNotANumber));
 }
 
+template<>
+template<>
+void object::test<65>()
+{
+    set_test_name("add empty CoordinateSequence");
+
+    CoordinateSequence dst(0, false, false);
+    dst.add(CoordinateXY{1, 2});
+    dst.add(CoordinateXY{3, 4});
+
+    CoordinateSequence src(0, false, true);
+    dst.add(src);
+
+    ensure_equals(dst.size(), 2u);
+}
+
 
 } // namespace tut
