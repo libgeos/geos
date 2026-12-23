@@ -288,12 +288,37 @@ StructuredCollection::unionByDimension(void)
     * This makes reasoning about the collection-on-collection
     * operations a little easier later on.
     */
-    std::unique_ptr<MultiPoint> pt_col = factory->createMultiPoint(pts);
     std::unique_ptr<MultiLineString> line_col = factory->createMultiLineString(lines);
     std::unique_ptr<MultiPolygon> poly_col = factory->createMultiPolygon(polys);
 
-    pt_union = OverlayNGRobust::Union(static_cast<const Geometry*>(pt_col.get()));
     line_union = OverlayNGRobust::Union(static_cast<const Geometry*>(line_col.get()));
+    std::unique_ptr<Geometry> line_pts_holder;
+    std::unique_ptr<MultiPoint> pt_col;
+    if (! line_union->isLineal()) {
+        // Zero-length lines union to points; move them into the puntal set.
+        line_pts_holder = std::move(line_union);
+        std::vector<const Geometry*> all_pts = pts;
+        std::vector<const Geometry*> real_lines;
+        for (std::size_t i = 0; i < line_pts_holder->getNumGeometries(); ++i) {
+            const Geometry* g = line_pts_holder->getGeometryN(i);
+            if (g->isPuntal()) {
+                toVector(g, all_pts);
+            }
+            else if (g->isLineal()) {
+                toVector(g, real_lines);
+            }
+            else {
+                throw util::IllegalArgumentException("union of lines not lineal");
+            }
+        }
+        line_union = factory->createMultiLineString(real_lines);
+        pt_col = factory->createMultiPoint(all_pts);
+    }
+    else {
+        pt_col = factory->createMultiPoint(pts);
+    }
+
+    pt_union = OverlayNGRobust::Union(static_cast<const Geometry*>(pt_col.get()));
     poly_union = OverlayNGRobust::Union(static_cast<const Geometry*>(poly_col.get()));
 
     // io::WKTWriter w;
@@ -304,8 +329,6 @@ StructuredCollection::unionByDimension(void)
 
     if (! pt_union->isPuntal())
         throw util::IllegalArgumentException("union of points not puntal");
-    if (! line_union->isLineal())
-        throw util::IllegalArgumentException("union of lines not lineal");
     if (! poly_union->isPolygonal())
         throw util::IllegalArgumentException("union of polygons not polygonal");
 }
@@ -487,7 +510,7 @@ StructuredCollection::doDifference(const StructuredCollection& a) const
 
     std::unique_ptr<Geometry> pt_diff_poly_line = OverlayNGRobust::Overlay(
         pt_diff_poly.get(),
-        line_diff_poly_line.get(),
+        a.getLineUnion(),
         OverlayNG::DIFFERENCE);
 
     std::unique_ptr<Geometry> pt_diff_poly_line_pt = OverlayNGRobust::Overlay(
@@ -513,12 +536,12 @@ StructuredCollection::doSymDifference(const StructuredCollection& a) const
     std::unique_ptr<Geometry> line_symdiff_line = OverlayNGRobust::Overlay(
         line_union.get(),
         a.getLineUnion(),
-        OverlayNG::DIFFERENCE);
+        OverlayNG::SYMDIFFERENCE);
 
     std::unique_ptr<Geometry> pt_symdiff_pt = OverlayNGRobust::Overlay(
         pt_union.get(),
         a.getPointUnion(),
-        OverlayNG::DIFFERENCE);
+        OverlayNG::SYMDIFFERENCE);
 
     StructuredCollection c;
     c.readCollection(poly_symdiff_poly.get());

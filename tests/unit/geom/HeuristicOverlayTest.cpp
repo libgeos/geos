@@ -216,4 +216,40 @@ void object::test<12> ()
         );
 }
 
+template<>
+template<>
+void object::test<13> ()
+{
+    checkOverlay(
+        "GEOMETRYCOLLECTION(LINESTRING(10 10, 10 10), POINT(1 1))",
+        "POINT(1 1)",
+        OverlayNG::UNION,
+        "MULTIPOINT((1 1), (10 10))"
+        );
+    checkOverlay(
+        "GEOMETRYCOLLECTION(LINESTRING(10 10, 10 10), LINESTRING(0 0, 2 0), POINT(1 1))",
+        "POLYGON((0 0, 20 0, 20 20, 0 20, 0 0))",
+        OverlayNG::INTERSECTION,
+        "GEOMETRYCOLLECTION(POINT(1 1), POINT(10 10), LINESTRING(0 0, 2 0))"
+        );
+    checkOverlay(
+        "GEOMETRYCOLLECTION(POINT(0 0), LINESTRING(10 10, 10 10))",
+        "LINESTRING(9 10, 11 10)",
+        OverlayNG::DIFFERENCE,
+        "POINT(0 0)"
+        );
+    checkOverlay(
+        "GEOMETRYCOLLECTION(POINT(0 0), LINESTRING(10 10, 10 10))",
+        "POINT(0 0)",
+        OverlayNG::SYMDIFFERENCE,
+        "POINT(10 10)"
+        );
+    checkOverlay(
+        "POINT(0 0)",
+        "GEOMETRYCOLLECTION(POINT(0 0), LINESTRING(10 10, 10 10))",
+        OverlayNG::SYMDIFFERENCE,
+        "POINT(10 10)"
+        );
+}
+
 } // namespace tut
