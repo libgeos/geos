@@ -96,13 +96,13 @@ private:
 
     void updateLocationInfo(geom::Location loc);
 
-    geom::Location locate(const geom::CoordinateXY& p, const geom::Point* pt);
+    static geom::Location locate(const geom::CoordinateXY& p, const geom::Point* pt);
 
-    geom::Location locate(const geom::CoordinateXY& p, const geom::LineString* l);
+    static geom::Location locate(const geom::CoordinateXY& p, const geom::LineString* l);
 
-    geom::Location locate(const geom::CoordinateXY& p, const geom::CircularString* cs);
+    static geom::Location locate(const geom::CoordinateXY& p, const geom::CircularString* cs);
 
-    geom::Location locate(const geom::CoordinateXY& p, const geom::CompoundCurve* cs);
+    static geom::Location locate(const geom::CoordinateXY& p, const geom::CompoundCurve* cs);
 
     static geom::Location locateInPolygonRing(const geom::CoordinateXY& p, const geom::Curve* ring);
 
