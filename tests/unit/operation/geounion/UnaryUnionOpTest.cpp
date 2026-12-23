@@ -220,5 +220,71 @@ void object::test<8>() {
     doTest(geoms, "GEOMETRYCOLLECTION (POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0)), POINT M (12 13 14))");
 }
 
+template<>
+template<>
+void object::test<9>() {
+    set_test_name("CircularString with Points");
+
+    static char const* const geoms[] = {
+        "CIRCULARSTRING (-5 0, 0 5, 5 0)",
+        "POINT (5 5)",
+        "POINT (4 3)",
+        nullptr
+    };
+
+    doTest(geoms, "GEOMETRYCOLLECTION (CIRCULARSTRING (-5 0, 0 5, 5 0), POINT (5 5))");
+}
+
+template<>
+template<>
+void object::test<10>() {
+set_test_name("CircularStrings with Points");
+
+    static char const* const geoms[] = {
+        "CIRCULARSTRING (-5 0, 0 5, 5 0)",
+        "CIRCULARSTRING (10 0, 5 -5, 0 0)",
+        "POINT (0 0)",
+        "POINT (4 3)",
+        "POINT (0 1)",
+        nullptr
+    };
+
+    doTest(geoms, "GEOMETRYCOLLECTION (CIRCULARSTRING (-5 0, 0 5, 5 0), CIRCULARSTRING (0 0, 5 -5, 10 0), POINT (0 1))");
+}
+
+    template<>
+    template<>
+    void object::test<11>() {
+    set_test_name("CircularString with Points");
+
+    static char const* const geoms[] = {
+        "CIRCULARSTRING (-5 0, 0 5, 5 0)",
+        "POINT (5 5)",
+        "POINT (4 3)",
+        nullptr
+    };
+
+    doTest(geoms, "GEOMETRYCOLLECTION (CIRCULARSTRING (-5 0, 0 5, 5 0), POINT (5 5))");
+}
+
+
+template<>
+template<>
+void object::test<12>() {
+    set_test_name("CurvePolygons with Points");
+
+    static char const* const geoms[] = {
+        "CURVEPOLYGON (COMPOUNDCURVE(CIRCULARSTRING(-5 0, 0 5, 5 0), (5 0, -5 0)))",
+        "CURVEPOLYGON (CIRCULARSTRING (10 10, 11 11, 12 10, 11 9, 10 10))",
+        "POINT (5 5)",
+        "POINT (4 3)",
+        "POINT (0 2)",
+        "POINT (11 10)",
+        nullptr
+    };
+
+    doTest(geoms, "GEOMETRYCOLLECTION (CURVEPOLYGON (COMPOUNDCURVE (CIRCULARSTRING (-5 0, 0 5, 5 0), (5 0, -5 0))), CURVEPOLYGON (CIRCULARSTRING (10 10, 11 11, 12 10, 11 9, 10 10)), POINT (5 5))");
+}
+
 } // namespace tut
 
