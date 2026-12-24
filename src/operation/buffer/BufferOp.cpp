@@ -26,10 +26,14 @@
 #include <geos/precision/GeometryPrecisionReducer.h>
 #include <geos/operation/buffer/BufferOp.h>
 #include <geos/operation/buffer/BufferBuilder.h>
+#include <geos/operation/valid/IsValidOp.h>
+#include <geos/operation/valid/PolygonTopologyAnalyzer.h>
+#include <geos/operation/valid/TopologyValidationError.h>
 #include <geos/geom/Geometry.h>
 #include <geos/geom/GeometryFactory.h>
 #include <geos/geom/PrecisionModel.h>
 
+#include <geos/noding/IteratedNoder.h>
 #include <geos/noding/ScaledNoder.h>
 
 #include <geos/noding/snapround/MCIndexSnapRounder.h>
@@ -185,7 +189,37 @@ BufferOp::bufferOriginalPrecision()
     bufBuilder.setInvertOrientation(isInvertOrientation);
 
     try {
-        resultGeometry = bufBuilder.buffer(argGeom, distance);
+        auto result = bufBuilder.buffer(argGeom, distance);
+        // Single-sided buffers re-node via OverlayNG/Polygonizer, and fixed-precision
+        // inputs already fall back to bufferFixedPrecision() on TopologyException.
+        if(argGeom->getPrecisionModel()->isFloating() &&
+                !bufParams.isSingleSided() &&
+                bufBuilder.hasInteriorIntersections() &&
+                !result->isEmpty()) {
+            // Check assembled ring intersections without IsValidOp's quadratic
+            // hole-in-shell scan. Single-pass floating-point noding can leave
+            // a non-noded intersection when a rounded split node drifts onto
+            // another segment; retry with iterated full-precision noding
+            // before falling back to reduced precision.
+            operation::valid::PolygonTopologyAnalyzer areaAnalyzer(result.get(), false);
+            if(areaAnalyzer.hasInvalidIntersection() ||
+                    areaAnalyzer.isInteriorDisconnected()) {
+                result.reset();
+                IteratedNoder iterNoder(argGeom->getPrecisionModel());
+                BufferBuilder iterBuilder(bufParams);
+                iterBuilder.setInvertOrientation(isInvertOrientation);
+                iterBuilder.setNoder(&iterNoder);
+                result = iterBuilder.buffer(argGeom, distance);
+                if(!result->isEmpty()) {
+                    operation::valid::IsValidOp iterValidOp(result.get());
+                    if(const auto* err = iterValidOp.getValidationError()) {
+                        saveException = util::TopologyException(err->getMessage(), err->getCoordinate());
+                        return;
+                    }
+                }
+            }
+        }
+        resultGeometry = std::move(result);
     }
     catch(const util::TopologyException& ex) {
         // don't propagate the exception - it will be detected by
