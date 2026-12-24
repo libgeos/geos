@@ -39,7 +39,7 @@ struct test_gridintersectiontest_data : GEOSTestBase {
     }
 
     static void
-    check_subdivided_polygon(const Geometry& input, const Geometry& subdivided)
+    check_subdivided_polygon(const Geometry& input, const Geometry& subdivided, bool checkValid = true)
     {
         double tot_area = 0;
 
@@ -49,11 +49,13 @@ struct test_gridintersectiontest_data : GEOSTestBase {
             const Geometry* subg = subdivided.getGeometryN(i);
             components.push_back(subg);
 
-            ensure("subdivided component " + subg->toString() + " is invalid",subg->isValid());
+            if (checkValid) {
+                ensure("subdivided component " + subg->toString() + " is invalid",subg->isValid());
+            }
             tot_area += subg->getArea();
         }
 
-        if (!geos::coverage::CoverageValidator::isValid(components))
+        if (checkValid && !geos::coverage::CoverageValidator::isValid(components))
         {
             auto invalidEdges = geos::coverage::CoverageValidator::validate(components);
             invalidEdges.erase(std::remove_if(invalidEdges.begin(), invalidEdges.end(), [](const auto& edge) {
@@ -1152,6 +1154,46 @@ void object::test<61>()
     // input manually because g->getFactory()->toGeometry(&e)->intersection(g.get()) gives a LINESTRING
     auto inside = wkt_reader_.read("POLYGON ((-1 -10, 0 -10, 0 -2.5, -1 -2.5, -1 -10))");
     check_subdivided_polygon(*inside, *subd);
+}
+
+template<>
+template<>
+void object::test<62>()
+{
+    set_test_name("valid input geometry collapses after noding with grid");
+    // see https://github.com/isciences/exactextract/issues/200
+
+    constexpr double res = 1.0 / 120;
+    constexpr int n = 48;
+    const Envelope e(-82.1, -82.1 + n*res, 27.4 - n*res, 27.4);
+    const Grid<bounded_extent> ext(e, res, res);
+
+    auto g = wkt_reader_.read("POLYGON ((-81.98 27.08, -81.96536585365854 27.14585365853657, -81.86 27.35, -81.79 27.35, -81.89 27.14, -81.97 27.04, -82.02 27.04, -81.99935483870968 27.08, -82.02 27.08, -82.01 27.26, -81.94 27.26, -81.98 27.08))");
+    ensure(g->isValid());
+
+    auto fracs = GridIntersection::getIntersectionFractions(ext, *g);
+    check_area(*fracs, ext, *g);
+
+    auto subd = GridIntersection::subdividePolygon(ext, *g, false);
+    constexpr bool checkValid = false;
+    check_subdivided_polygon(*g, *subd, checkValid);
+}
+
+template<>
+template<>
+void object::test<63>()
+{
+    set_test_name("invalid input geometry with inverse spike");
+
+    Grid<bounded_extent> ext{ { 0, 10, 0, 10 }, 2, 2 };
+    auto g = wkt_reader_.read("POLYGON ((1 1, 9 1, 9 9, 5 9, 5 3, 5 9, 1 9, 1 1), (5.5 5, 5.5 5.5, 5.6 5.5, 5.6 5, 5.5 5))");
+
+    auto fracs = GridIntersection::getIntersectionFractions(ext, *g);
+    check_area(*fracs, ext, *g);
+
+    auto subd = GridIntersection::subdividePolygon(ext, *g, false);
+    constexpr bool checkValid = false;
+    check_subdivided_polygon(*g, *subd, checkValid);
 }
 
 }

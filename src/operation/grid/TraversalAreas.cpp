@@ -464,9 +464,6 @@ visitRings(const Envelope& box, const std::vector<const Traversal*>& traversals,
             visitor(coords, isCCW, hasMultipleParents);
             double area = algorithm::Area::ofRing(coords);
             areaCCW += area;
-            if (area == 0) {
-                isInterior = false;
-            }
         }
     }
 

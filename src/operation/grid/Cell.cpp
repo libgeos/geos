@@ -15,9 +15,13 @@
 #include <numeric>
 
 #include <geos/algorithm/Length.h>
+#include <geos/algorithm/locate/PointOnGeometryLocator.h>
 #include <geos/operation/grid/Cell.h>
 #include <geos/operation/grid/Crossing.h>
 #include <geos/operation/grid/TraversalAreas.h>
+#include <geos/operation/polygonize/Polygonizer.h>
+
+#include <geos/util.h>
 
 #define DEBUG_CELL 0
 #include <iomanip>
@@ -305,18 +309,78 @@ Cell::getTraversals() const
     return traversals;
 }
 
-double
-Cell::getCoveredFraction() const
+bool
+Cell::isInsidePolygon(const geom::Envelope& env, algorithm::locate::PointOnGeometryLocator& locator)
 {
+    const int nx = 100;
+    const int ny = 100;
+    const double dx = env.getWidth() / nx;
+    const double dy = env.getHeight() / ny;
+    const double x0 = env.getMinX() + 0.5*dx;
+    const double y0 = env.getMinY() + 0.5*dy;
+
+    for (int i = 0; i < ny; i++) {
+        for (int j = 0; j < nx; j++) {
+            const CoordinateXY testPt{x0 + j*dx, y0 + i*dy};
+            const auto loc = locator.locate(&testPt);
+            if (loc == geom::Location::INTERIOR) {
+                return true;
+            }
+            if (loc == geom::Location::EXTERIOR) {
+                return false;
+            }
+        }
+    }
+
+    throw util::GEOSException("Could not determine if cell is inside polygon.");
+}
+
+double
+Cell::getCoveredFraction(algorithm::locate::PointOnGeometryLocator& loc) const {
     auto coord_lists = getTraversals();
-    return TraversalAreas::getLeftHandArea(m_box, coord_lists) / getArea();
+    try {
+        return TraversalAreas::getLeftHandArea(m_box, coord_lists) / getArea();
+    } catch (const util::GEOSException&) {
+        return isInsidePolygon(getEnvelope(), loc) ? 1.0 : 0.0;
+    }
 }
 
 std::unique_ptr<Geometry>
-Cell::getCoveredPolygons(const GeometryFactory& gfact) const
+Cell::getCoveredPolygons(const GeometryFactory& gfact, algorithm::locate::PointOnGeometryLocator& loc) const
 {
     auto coord_lists = getTraversals();
-    return TraversalAreas::getLeftHandRings(gfact, m_box, coord_lists);
+    try {
+        return TraversalAreas::getLeftHandRings(gfact, m_box, coord_lists);
+    } catch (const util::GEOSException&) {
+        if (!isInsidePolygon(getEnvelope(), loc)) {
+            return gfact.createPolygon();
+        }
+
+        std::vector<std::unique_ptr<Geometry>> geoms;
+        auto envPoly = gfact.toGeometry(&getEnvelope());
+        geoms.push_back(detail::down_cast<const geom::Polygon*>(envPoly.get())->getExteriorRing()->clone());
+
+        for (const auto& traversal : coord_lists) {
+            auto seq = std::make_shared<geom::CoordinateSequence>();
+            seq->setPoints(traversal->getCoordinates());
+            if (seq->size() > 1) {
+                geoms.push_back(gfact.createLineString(std::move(seq)));
+            }
+        }
+
+        auto coll = gfact.createMultiLineString(std::move(geoms));
+        auto noded = coll->Union();
+
+        polygonize::Polygonizer polygonizer;
+        polygonizer.add(noded.get());
+
+        auto polys = polygonizer.getPolygons();
+        if (polys.size() == 1) {
+            return std::move(polys.front());
+        }
+
+        return gfact.createMultiPolygon(std::move(polys));
+    }
 }
 
 void Cell::getEdgePoints(Side s, std::vector<CoordinateXY> &edgePoints) const

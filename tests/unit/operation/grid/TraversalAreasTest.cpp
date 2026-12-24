@@ -296,6 +296,7 @@ template<>
 void object::test<15>()
 {
     set_test_name("Edge traversal (interior left)");
+    // traversal follows cell envelope in CCW direction
 
     Envelope b{ 0, 10, 0, 10 };
 
@@ -312,6 +313,7 @@ template<>
 void object::test<16>()
 {
     set_test_name("Edge traversal (interior right)");
+    // traversal follows cell envelope in CW direction
 
     Envelope b{ 2, 3, 2, 3 };
 
@@ -319,8 +321,17 @@ void object::test<16>()
     Traversal t1 = make_traversal(c1);
     TraversalVector traversals{ &t1 };
 
-    ensure_equals(TraversalAreas::getLeftHandArea(b, traversals), 0);
-    ensure_equals_geometry(TraversalAreas::getLeftHandRings(gfact, b, traversals).get(), "POLYGON EMPTY");
+    try {
+        ensure_equals(TraversalAreas::getLeftHandArea(b, traversals), 0);
+    } catch (const geos::util::GEOSException&) {
+        // It's OK if we can't resolve this, and the caller is forced to do a PIP test.
+    }
+
+    try {
+        ensure_equals_geometry(TraversalAreas::getLeftHandRings(gfact, b, traversals).get(), "POLYGON EMPTY");
+    } catch (const geos::util::GEOSException&) {
+        // It's OK if we can't resolve this, and the caller is forced to do a PIP test.
+    }
 }
 
 template<>
@@ -536,8 +547,11 @@ template<>
 template<>
 void object::test<29>()
 {
-    set_test_name("traversals define region with no area");
-    // this can occur only with invalid polygons but we have historically handled these correctly
+    set_test_name("traversals create a zero-area ring");
+    // This can occur with invalid polygons or polygons that have a spike that
+    // collapses to zero-width as a result of noding. We don't have enough
+    // information to know if the spike represents a protrusion or an incursion,
+    // so we throw an exception and let the caller resolve it via a PIP test.
 
     Envelope b(0, 10, 0, 10);
     std::vector<CoordinateXY> c1{{0, 5}, {10, 5}};
@@ -546,7 +560,7 @@ void object::test<29>()
     Traversal t2 = make_traversal(c2, &c2);
     TraversalVector traversals{ &t1, &t2 };
 
-    ensure_equals(TraversalAreas::getLeftHandArea(b, traversals), 0);
+    ensure_THROW(TraversalAreas::getLeftHandArea(b, traversals), geos::util::GEOSException);
 }
 
 template<>
