@@ -15,6 +15,7 @@
 
 #include <geos/algorithm/BoundaryNodeRule.h>
 #include <geos/geom/Coordinate.h>
+#include <geos/geom/CoordinateSequence.h>
 #include <geos/geom/Dimension.h>
 #include <geos/geom/Envelope.h>
 #include <geos/geom/Geometry.h>
@@ -631,7 +632,44 @@ RelateNG::computeAreaVertex(RelateGeometry& geom, bool isA, const LinearRing* ri
     Location locTarget = DimensionLocation::location(locDimTarget);
     int dimTarget = DimensionLocation::dimension(locDimTarget, topoComputer.getDimension(! isA));
     topoComputer.addAreaVertex(isA, locArea, locTarget, dimTarget, pt);
-    return locTarget == Location::EXTERIOR;
+    bool hasExterior = (locTarget == Location::EXTERIOR);
+    if (locArea != Location::BOUNDARY && !geom.isPolygonal() && !topoComputer.isResultKnown()) {
+        // In a GeometryCollection of overlapping polygons, vertex 0 may lie
+        // inside another polygon; probe extremal vertices of the ring to
+        // expose a boundary witness if one exists.
+        const CoordinateSequence* cs = ring->getCoordinatesRO();
+        const std::size_t n = cs->size();
+        if (n > 1) {
+            const CoordinateXY* minX = pt;
+            const CoordinateXY* maxX = pt;
+            const CoordinateXY* minY = pt;
+            const CoordinateXY* maxY = pt;
+            for (std::size_t i = 1; i + 1 < n; ++i) {
+                const CoordinateXY* c = &cs->getAt<CoordinateXY>(i);
+                if (c->x < minX->x) minX = c;
+                if (c->x > maxX->x) maxX = c;
+                if (c->y < minY->y) minY = c;
+                if (c->y > maxY->y) maxY = c;
+            }
+            const CoordinateXY* cands[4] = { minX, maxX, minY, maxY };
+            for (const CoordinateXY* cand : cands) {
+                if (cand->equals2D(*pt)) {
+                    continue;
+                }
+                Location candLocArea = geom.locateAreaVertex(cand);
+                if (candLocArea == Location::BOUNDARY) {
+                    int candLocDimTarget = geomTarget.locateWithDim(cand);
+                    Location candLocTarget = DimensionLocation::location(candLocDimTarget);
+                    int candDimTarget = DimensionLocation::dimension(
+                        candLocDimTarget, topoComputer.getDimension(! isA));
+                    topoComputer.addAreaVertex(isA, candLocArea, candLocTarget, candDimTarget, cand);
+                    hasExterior |= (candLocTarget == Location::EXTERIOR);
+                    break;
+                }
+            }
+        }
+    }
+    return hasExterior;
 }
 
 
