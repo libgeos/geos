@@ -94,8 +94,7 @@ RelateNode::addEdges(const NodeSection* ns)
   //Debug.println("Adding NS: " + ns);
     switch (ns->dimension()) {
     case Dimension::L:
-        addLineEdge(ns->isA(), ns->getVertex(0));
-        addLineEdge(ns->isA(), ns->getVertex(1));
+        addLineEdges(ns->isA(), ns);
         break;
     case Dimension::A:
         //-- assumes node edges have CW orientation (as per JTS norm)
@@ -152,11 +151,12 @@ RelateNode::updateIfAreaNext(bool isA, std::size_t index)
 }
 
 
-/* private */
-const RelateEdge*
-RelateNode::addLineEdge(bool isA, const CoordinateXY* dirPt)
+/* public */
+void
+RelateNode::addLineEdges(bool isA, const NodeSection* ns)
 {
-    return addEdge(isA, dirPt, Dimension::L, false);
+    addEdge(isA, ns->getVertex(0), Dimension::L, false);
+    addEdge(isA, ns->getVertex(1), Dimension::L, false);
 }
 
 
