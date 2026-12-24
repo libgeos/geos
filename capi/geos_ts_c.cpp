@@ -2889,6 +2889,14 @@ extern "C" {
 
             const GeometryFactory* gf = handle->geomFactory;
 
+            if (ngeoms > 0 && geoms == nullptr) {
+                throw IllegalArgumentException("Geometry array must not be null");
+            }
+            for (std::size_t i = 0; i < ngeoms; i++) {
+                if (geoms[i] == nullptr) {
+                    throw IllegalArgumentException("Geometry collection elements must not be null");
+                }
+            }
             std::vector<std::unique_ptr<Geometry>> vgeoms(ngeoms);
             for (std::size_t i = 0; i < ngeoms; i++) {
                 vgeoms[i].reset(geoms[i]);
@@ -4345,6 +4353,9 @@ extern "C" {
     GEOSWKTWriter_setOutputDimension_r(GEOSContextHandle_t extHandle, WKTWriter* writer, int dim)
     {
         execute(extHandle, [&]() {
+            if (dim < 2 || dim > 4) {
+                throw IllegalArgumentException("WKT output dimension must be 2, 3, or 4");
+            }
             writer->setOutputDimension(static_cast<uint8_t>(dim));
         });
     }
@@ -4496,6 +4507,9 @@ extern "C" {
     GEOSWKBWriter_setOutputDimension_r(GEOSContextHandle_t extHandle, GEOSWKBWriter* writer, int newDimension)
     {
         execute(extHandle, [&]() {
+            if (newDimension < 2 || newDimension > 4) {
+                throw IllegalArgumentException("WKB output dimension must be 2, 3, or 4");
+            }
             writer->setOutputDimension(static_cast<uint8_t>(newDimension));
         });
     }
@@ -4615,6 +4629,9 @@ extern "C" {
     GEOSGeoJSONWriter_setOutputDimension_r(GEOSContextHandle_t extHandle, GeoJSONWriter* writer, int dim)
     {
         execute(extHandle, [&]() {
+            if (dim < 2 || dim > 3) {
+                throw IllegalArgumentException("GeoJSON output dimension must be 2 or 3");
+            }
             writer->setOutputDimension(static_cast<uint8_t>(dim));
         });
     }
