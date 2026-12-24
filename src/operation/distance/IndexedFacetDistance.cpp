@@ -78,7 +78,7 @@ IndexedFacetDistance::nearestPoints(const geom::Geometry* g) const
     auto fs1 = static_cast<const FacetSequence*>(objs.first);
     auto fs2 = static_cast<const FacetSequence*>(objs.second);
     auto nearestPts = fs1->nearestLocations(*fs2);
-    std::unique_ptr<CoordinateSequence> cs(new CoordinateSequence());
+    auto cs = std::make_unique<CoordinateSequence>();
     cs->setPoints(nearestPts);
     return cs;
 }
@@ -113,7 +113,7 @@ IndexedFacetDistance::nearestLocation(const geom::CoordinateXY& p) const
 {
     // JTS wraps p in a CoordinateArraySequence; GEOS CoordinateSequence is the equivalent.
     CoordinateSequence seq{CoordinateXY(p.x, p.y)};
-    FacetSequence query(&seq, 0, 1);
+    FacetSequence query(&seq, false, 0, 1);
     FacetDistance itemDist;
     const FacetSequence* nearest = cachedTree->nearestNeighbour<FacetDistance>(
         *query.getEnvelope(), &query, itemDist);
@@ -130,16 +130,16 @@ IndexedFacetDistance::nearestPoint(const geom::CoordinateXY& p) const
 }
 
 double
-IndexedFacetDistance::distance(const geom::CoordinateXY& p) const
+IndexedFacetDistance::distancePoint(const geom::CoordinateXY& p) const
 {
     return p.distance(nearestPoint(p));
 }
 
 double
-IndexedFacetDistance::distance(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1) const
+IndexedFacetDistance::distanceSegment(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1) const
 {
-    CoordinateSequence seq{CoordinateXY(p0.x, p0.y), CoordinateXY(p1.x, p1.y)};
-    FacetSequence query(&seq, 0, 2);
+    CoordinateSequence seq{p0, p1};
+    FacetSequence query(&seq, false, 0, 2);
     FacetDistance itemDist;
     const FacetSequence* nearest = cachedTree->nearestNeighbour<FacetDistance>(
         *query.getEnvelope(), &query, itemDist);
@@ -150,6 +150,20 @@ IndexedFacetDistance::distance(const geom::CoordinateXY& p0, const geom::Coordin
     return locs[0].distance(locs[1]);
 }
 
+double
+IndexedFacetDistance::distanceArc(const geom::CoordinateXY& p0, const geom::CoordinateXY& p1, const geom::CoordinateXY& p2) const
+{
+    CoordinateSequence seq{p0, p1, p2};
+    FacetSequence query(&seq, true, 0, 3);
+    FacetDistance itemDist;
+    const FacetSequence* nearest = cachedTree->nearestNeighbour<FacetDistance>(
+        *query.getEnvelope(), &query, itemDist);
+    if (!nearest) {
+        throw util::GEOSException("Cannot calculate IndexedFacetDistance on empty geometries.");
+    }
+    auto locs = nearest->nearestLocations(query);
+    return locs[0].distance(locs[1]);
+}
 
 }
 }
