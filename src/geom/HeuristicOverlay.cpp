@@ -513,12 +513,29 @@ StructuredCollection::doSymDifference(const StructuredCollection& a) const
     std::unique_ptr<Geometry> line_symdiff_line = OverlayNGRobust::Overlay(
         line_union.get(),
         a.getLineUnion(),
-        OverlayNG::DIFFERENCE);
+        OverlayNG::SYMDIFFERENCE);
 
     std::unique_ptr<Geometry> pt_symdiff_pt = OverlayNGRobust::Overlay(
         pt_union.get(),
         a.getPointUnion(),
-        OverlayNG::DIFFERENCE);
+        OverlayNG::SYMDIFFERENCE);
+
+    // A line or point covered by a higher-dimensional component of either
+    // input is not a separate component of their symmetric difference.
+    // In particular, it must not reappear where two areas or lines cancel.
+    auto removeCovered = [](std::unique_ptr<Geometry>& part, const Geometry* cover) {
+        if (!part->isEmpty() && !cover->isEmpty()) {
+            part = OverlayNGRobust::Overlay(part.get(), cover, OverlayNG::DIFFERENCE);
+        }
+    };
+
+    for (const auto* area : {getPolyUnion(), a.getPolyUnion()}) {
+        removeCovered(line_symdiff_line, area);
+        removeCovered(pt_symdiff_pt, area);
+    }
+    for (const auto* line : {getLineUnion(), a.getLineUnion()}) {
+        removeCovered(pt_symdiff_pt, line);
+    }
 
     StructuredCollection c;
     c.readCollection(poly_symdiff_poly.get());
