@@ -489,4 +489,14 @@ void object::test<33>
     ensure_equals(result, "{\"type\":\"MultiPolygon\",\"coordinates\":[[[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0],[0.0,0.0]]],[[[2.0,2.0],[3.0,2.0],[3.0,3.0],[2.0,3.0],[2.0,2.0]]]]}");
 }
 
+// Write formatted GeoJSON with a large indent
+template<>
+template<>
+void object::test<34>
+()
+{
+    GeomPtr geom(wktreader.read("POINT(0 0)"));
+    std::string result = geojsonwriter.writeFormatted(geom.get(), geos::io::GeoJSONType::GEOMETRY, 2000);
+    ensure(result.find(std::string(2000, ' ') + "\"type\": \"Point\"") != std::string::npos);
+}
 }
