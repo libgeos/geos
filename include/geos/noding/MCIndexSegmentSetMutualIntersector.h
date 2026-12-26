@@ -32,8 +32,6 @@ namespace noding {
 }
 }
 
-//using namespace geos::index::strtree;
-
 namespace geos {
 namespace noding { // geos::noding
 
@@ -47,32 +45,38 @@ namespace noding { // geos::noding
 class GEOS_DLL MCIndexSegmentSetMutualIntersector : public SegmentSetMutualIntersector {
 public:
 
-    MCIndexSegmentSetMutualIntersector(double p_tolerance)
+    explicit MCIndexSegmentSetMutualIntersector(double p_tolerance)
         : monoChains()
         , indexCounter(0)
         , processCounter(0)
         , nOverlaps(0)
         , overlapTolerance(p_tolerance)
         , indexBuilt(false)
-        , envelope(nullptr)
+        , indexEmpty(true)
+        , constraintEnvelope(nullptr)
     {}
 
-    MCIndexSegmentSetMutualIntersector(const geom::Envelope* p_envelope)
+    /** Constructs a new intersector, limiting the linework processed to lie in
+     *  a constraint envelope.
+     *
+     * @param envelope the constraint envelope
+     */
+    explicit MCIndexSegmentSetMutualIntersector(const geom::Envelope* envelope)
         : monoChains()
         , indexCounter(0)
         , processCounter(0)
         , nOverlaps(0)
         , overlapTolerance(0.0)
         , indexBuilt(false)
-        , envelope(p_envelope)
+        , indexEmpty(true)
+        , constraintEnvelope(envelope)
     {}
 
     MCIndexSegmentSetMutualIntersector()
         : MCIndexSegmentSetMutualIntersector(0.0)
     {}
 
-    ~MCIndexSegmentSetMutualIntersector() override
-    {};
+    ~MCIndexSegmentSetMutualIntersector() override = default;
 
     index::SpatialIndex*
     getIndex()
@@ -89,17 +93,17 @@ public:
     private:
         SegmentIntersector& si;
 
-        // Declare type as noncopyable
-        SegmentOverlapAction(const SegmentOverlapAction& other) = delete;
-        SegmentOverlapAction& operator=(const SegmentOverlapAction& rhs) = delete;
-
     public:
-        SegmentOverlapAction(SegmentIntersector& p_si) :
+        explicit SegmentOverlapAction(SegmentIntersector& p_si) :
             index::chain::MonotoneChainOverlapAction(), si(p_si)
         {}
 
         void overlap(const index::chain::MonotoneChain& mc1, std::size_t start1,
                      const index::chain::MonotoneChain& mc2, std::size_t start2) override;
+
+        // Declare type as noncopyable
+        explicit SegmentOverlapAction(const SegmentOverlapAction& other) = delete;
+        SegmentOverlapAction& operator=(const SegmentOverlapAction& rhs) = delete;
     };
 
     /**
@@ -130,8 +134,11 @@ private:
      * in the SpatialIndex. It's cleared when the SpatialIndex is
      */
     bool indexBuilt;
+    bool indexEmpty;
     MonoChains indexChains;
-    const geom::Envelope* envelope;
+
+    // Chains outside this envelope are not processed
+    const geom::Envelope* constraintEnvelope;
 
     void addToIndex(SegmentString* segStr);
 
