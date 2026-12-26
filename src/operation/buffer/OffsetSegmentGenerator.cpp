@@ -34,6 +34,7 @@
 #include <geos/algorithm/NotRepresentableException.h>
 #include <geos/algorithm/CGAlgorithmsDD.h>
 #include <geos/util.h>
+#include <geos/util/IllegalArgumentException.h>
 
 
 using namespace geos::algorithm;
@@ -118,11 +119,46 @@ void
 OffsetSegmentGenerator::initSideSegments(const Coordinate& nS1,
         const Coordinate& nS2, int nSide)
 {
+    previousJoin.reset();
     s1 = nS1;
     s2 = nS2;
     side = nSide;
     seg1.setCoordinates(s1, s2);
     computeOffsetSegment(seg1, side, distance, offset1);
+}
+
+/*public*/
+void
+OffsetSegmentGenerator::initRingSegments(const CoordinateSequence& ring, int nSide)
+{
+    if (ring.size() < 3) {
+        throw util::IllegalArgumentException("Too few points to initialize a ring offset");
+    }
+    const auto n = ring.size() - 1;
+    initSideSegments(ring[n - 1], ring[0], nSide);
+    if (n < 3 || bufParams.getJoinStyle() != BufferParameters::JOIN_ROUND
+            || (nSide == Position::LEFT) != Orientation::isCCW(&ring)) {
+        return;
+    }
+
+    // Look for a re-entrant corner. A convex ring cannot split on
+    // erosion. Extra vertices could foil the small-ring inversion check.
+    for (std::size_t i = 0; i < n; ++i) {
+        const int turn = Orientation::index(ring[i ? i - 1 : n - 1], ring[i], ring[i + 1]);
+        if ((nSide == Position::RIGHT && turn == Orientation::COUNTERCLOCKWISE)
+                || (nSide == Position::LEFT && turn == Orientation::CLOCKWISE)) {
+            // Include the trim at the last vertex when processing the first one.
+            previousJoin = offset1.p0;
+            if (ring[n - 2] != ring[n - 1]) {
+                computeOffsetSegment(LineSegment(ring[n - 2], ring[n - 1]), side, distance, offset0);
+                li.computeIntersection(offset0.p0, offset0.p1, offset1.p0, offset1.p1);
+                if (li.hasIntersection()) {
+                    previousJoin = li.getIntersection(0);
+                }
+            }
+            break;
+        }
+    }
 }
 
 /*public*/
@@ -153,6 +189,9 @@ OffsetSegmentGenerator::addNextSegment(const Coordinate& p, bool addStartPoint)
         (orientation == Orientation::COUNTERCLOCKWISE
          && side == Position::RIGHT);
 
+    if (previousJoin && (orientation == 0 || outsideTurn)) {
+        previousJoin = offset1.p0;
+    }
     if(orientation == 0) {
         // lines are collinear
         addCollinear(addStartPoint);
@@ -395,17 +434,34 @@ OffsetSegmentGenerator::addInsideTurn(int orientation, bool addStartPoint)
     ::geos::ignore_unused_variable_warning(orientation);
     ::geos::ignore_unused_variable_warning(addStartPoint);
 
+    double factor = closingSegLengthFactor;
     // add intersection point of offset segments (if any)
     li.computeIntersection(offset0.p0, offset0.p1, offset1.p0, offset1.p1);
     if(li.hasIntersection()) {
-        segList.addPt(li.getIntersection(0));
-        return;
+        const Coordinate& p = li.getIntersection(0);
+        if (!previousJoin) {
+            segList.addPt(p);
+            return;
+        }
+        const double dx = offset0.p1.x - offset0.p0.x;
+        const double dy = offset0.p1.y - offset0.p0.y;
+        const double overlap = (previousJoin->x - p.x) * dx + (previousJoin->y - p.y) * dy;
+        if (overlap <= 0) {
+            segList.addPt(p);
+            previousJoin = p;
+            return;
+        }
+        // Both trims fit individually, but together they reverse the offset.
+        // Use a closing segment instead. Move halfway through the fraction
+        // of the combined trims that overlaps, to limit crossings on dense arcs.
+        factor = 1 + 2 * (dx * dx + dy * dy) / overlap;
+    }
+    if (previousJoin) {
+        previousJoin = offset1.p0;
     }
 
-    // If no intersection is detected, it means the angle is so small
-    // and/or the offset so large that the offsets segments don't
-    // intersect. In this case we must add a "closing segment" to make
-    // sure the buffer curve is continuous,
+    // If the offsets do not intersect or their trims overlap, use
+    // a "closing segment" to keep the buffer curve continuous,
     // fairly smooth (e.g. no sharp reversals in direction)
     // and tracks the buffer correctly around the corner.
     // The curve connects the endpoints of the segment offsets to points
@@ -438,16 +494,16 @@ OffsetSegmentGenerator::addInsideTurn(int orientation, bool addStartPoint)
         segList.addPt(offset0.p1);
 
         // Add "closing segment" of required length.
-        if(closingSegLengthFactor > 0) {
+        if(factor > 0) {
             Coordinate mid0(
-                (closingSegLengthFactor * offset0.p1.x + s1.x) / (closingSegLengthFactor + 1),
-                (closingSegLengthFactor * offset0.p1.y + s1.y) / (closingSegLengthFactor + 1)
+                (factor * offset0.p1.x + s1.x) / (factor + 1),
+                (factor * offset0.p1.y + s1.y) / (factor + 1)
             );
             segList.addPt(mid0);
 
             Coordinate mid1(
-                (closingSegLengthFactor * offset1.p0.x + s1.x) / (closingSegLengthFactor + 1),
-                (closingSegLengthFactor * offset1.p0.y + s1.y) / (closingSegLengthFactor + 1)
+                (factor * offset1.p0.x + s1.x) / (factor + 1),
+                (factor * offset1.p0.y + s1.y) / (factor + 1)
             );
             segList.addPt(mid1);
         }
