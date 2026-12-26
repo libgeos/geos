@@ -123,7 +123,6 @@ private:
 
 
     void addCollection(const GeometryCollection* gc, uint8_t geomIndex);
-    void addGeometryCollection(const GeometryCollection* gc, uint8_t geomIndex, int expectedDim);
     void addPolygon(const Surface* poly, uint8_t geomIndex);
     void addPolygonRing(const Curve* ring, bool isHole, uint8_t geomIndex);
     void addSimpleCurve(const SimpleCurve* line, uint8_t geomIndex);
