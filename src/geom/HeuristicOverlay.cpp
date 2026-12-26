@@ -487,7 +487,7 @@ StructuredCollection::doDifference(const StructuredCollection& a) const
 
     std::unique_ptr<Geometry> pt_diff_poly_line = OverlayNGRobust::Overlay(
         pt_diff_poly.get(),
-        line_diff_poly_line.get(),
+        a.getLineUnion(),
         OverlayNG::DIFFERENCE);
 
     std::unique_ptr<Geometry> pt_diff_poly_line_pt = OverlayNGRobust::Overlay(
