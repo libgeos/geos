@@ -71,8 +71,7 @@ Inheritance diagram for geos::noding::MCIndexSegmentSetMutualIntersector:</div>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a86617dc13ff3c9be1b0e14b238ebea1b" id="r_a86617dc13ff3c9be1b0e14b238ebea1b"><td class="memItemLeft" align="right" valign="top"><a id="a86617dc13ff3c9be1b0e14b238ebea1b" name="a86617dc13ff3c9be1b0e14b238ebea1b"></a>
 &#160;</td><td class="memItemRight" valign="bottom"><b>MCIndexSegmentSetMutualIntersector</b> (double p_tolerance)</td></tr>
-<tr class="memitem:a56f9a7b43a8d8048d39bd304693c3c99" id="r_a56f9a7b43a8d8048d39bd304693c3c99"><td class="memItemLeft" align="right" valign="top"><a id="a56f9a7b43a8d8048d39bd304693c3c99" name="a56f9a7b43a8d8048d39bd304693c3c99"></a>
-&#160;</td><td class="memItemRight" valign="bottom"><b>MCIndexSegmentSetMutualIntersector</b> (const <a class="el" href="classgeos_1_1geom_1_1Envelope.html">geom::Envelope</a> *p_envelope)</td></tr>
+<tr class="memitem:a0ce469a252b64b3d324c4b28aecca0ad" id="r_a0ce469a252b64b3d324c4b28aecca0ad"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0ce469a252b64b3d324c4b28aecca0ad">MCIndexSegmentSetMutualIntersector</a> (const <a class="el" href="classgeos_1_1geom_1_1Envelope.html">geom::Envelope</a> *envelope)</td></tr>
 <tr class="memitem:a02c0ccc8e5639b49fe19d812ed4a4068" id="r_a02c0ccc8e5639b49fe19d812ed4a4068"><td class="memItemLeft" align="right" valign="top"><a id="a02c0ccc8e5639b49fe19d812ed4a4068" name="a02c0ccc8e5639b49fe19d812ed4a4068"></a>
 <a class="el" href="classgeos_1_1index_1_1SpatialIndex.html">index::SpatialIndex</a> *&#160;</td><td class="memItemRight" valign="bottom"><b>getIndex</b> ()</td></tr>
 <tr class="memitem:ab98019f48e325d4a8a2d385e3a6754f5" id="r_ab98019f48e325d4a8a2d385e3a6754f5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab98019f48e325d4a8a2d385e3a6754f5">setBaseSegments</a> (SegmentString::ConstVect *segStrings) override</td></tr>
@@ -93,8 +92,40 @@ Additional Inherited Members</h2></td></tr>
 <div class="textblock"><p>Intersects two sets of <a class="el" href="classgeos_1_1noding_1_1SegmentString.html">SegmentStrings</a> using a index based on <a class="el" href="classgeos_1_1index_1_1chain_1_1MonotoneChain.html">MonotoneChains</a> and a <a class="el" href="classgeos_1_1index_1_1SpatialIndex.html">SpatialIndex</a>. </p>
 <dl class="section version"><dt>Version</dt><dd>1.7 </dd></dl>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
+<a id="a0ce469a252b64b3d324c4b28aecca0ad" name="a0ce469a252b64b3d324c4b28aecca0ad"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0ce469a252b64b3d324c4b28aecca0ad">&#9670;&#160;</a></span>MCIndexSegmentSetMutualIntersector() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">geos::noding::MCIndexSegmentSetMutualIntersector::MCIndexSegmentSetMutualIntersector </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classgeos_1_1geom_1_1Envelope.html">geom::Envelope</a> *</td>          <td class="paramname"><span class="paramname"><em>envelope</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel explicit">explicit</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Constructs a new intersector, limiting the linework processed to lie in a constraint envelope.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">envelope</td><td>the constraint envelope </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a2fee5454136c45aca32bd20980f9b940" name="a2fee5454136c45aca32bd20980f9b940"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2fee5454136c45aca32bd20980f9b940">&#9670;&#160;</a></span>MCIndexSegmentSetMutualIntersector()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a2fee5454136c45aca32bd20980f9b940">&#9670;&#160;</a></span>MCIndexSegmentSetMutualIntersector() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">

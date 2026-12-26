@@ -54,7 +54,7 @@ $(function() {
 <div class="line"><a id="l00003" name="l00003"></a><span class="lineno">    3</span><span class="comment"> * GEOS - Geometry Engine Open Source</span></div>
 <div class="line"><a id="l00004" name="l00004"></a><span class="lineno">    4</span><span class="comment"> * http://geos.osgeo.org</span></div>
 <div class="line"><a id="l00005" name="l00005"></a><span class="lineno">    5</span><span class="comment"> *</span></div>
-<div class="line"><a id="l00006" name="l00006"></a><span class="lineno">    6</span><span class="comment"> * Copyright (c) 2024 Martin Davis</span></div>
+<div class="line"><a id="l00006" name="l00006"></a><span class="lineno">    6</span><span class="comment"> * Copyright (c) 2024-2026 Martin Davis</span></div>
 <div class="line"><a id="l00007" name="l00007"></a><span class="lineno">    7</span><span class="comment"> * Copyright (C) 2024 Paul Ramsey &lt;pramsey@cleverelephant.ca&gt;</span></div>
 <div class="line"><a id="l00008" name="l00008"></a><span class="lineno">    8</span><span class="comment"> *</span></div>
 <div class="line"><a id="l00009" name="l00009"></a><span class="lineno">    9</span><span class="comment"> * This is free software; you can redistribute and/or modify it under</span></div>
@@ -92,59 +92,63 @@ $(function() {
 <div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span><span class="keyword">namespace </span><a class="code hl_namespace" href="namespacegeos.html">geos</a> {      <span class="comment">// geos.</span></div>
 <div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span><span class="keyword">namespace </span><a class="code hl_namespace" href="namespacegeos_1_1operation.html">operation</a> { <span class="comment">// geos.operation</span></div>
 <div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span><span class="keyword">namespace </span>relateng { <span class="comment">// geos.operation.relateng</span></div>
-<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span> </div>
-<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span><span class="keyword">class </span>GEOS_DLL EdgeSetIntersector {</div>
-<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span>    <span class="keyword">using </span>Envelope = geos::geom::Envelope;</div>
-<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>    <span class="keyword">using </span>Geometry = geos::geom::Geometry;</div>
-<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> ItemType&gt;</div>
-<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>    <span class="keyword">using </span>TemplateSTRtree = geos::index::strtree::TemplateSTRtree&lt;ItemType&gt;;</div>
-<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>    <span class="keyword">using </span>MonotoneChain = geos::index::chain::MonotoneChain;</div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>    <span class="keyword">using </span>SegmentString = geos::noding::SegmentString;</div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>    <span class="keyword">using </span>EdgeSegmentIntersector = geos::operation::relateng::EdgeSegmentIntersector;</div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span> </div>
-<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span><span class="keyword">private</span>:</div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span> </div>
-<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>    <span class="comment">// Members</span></div>
-<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>    TemplateSTRtree&lt;const MonotoneChain*&gt; index;</div>
-<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>    <span class="comment">// HPRtree index = new HPRtree();</span></div>
-<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    <span class="keyword">const</span> Envelope* envelope = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>    std::deque&lt;MonotoneChain&gt; monoChains;</div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>    std::size_t overlapCounter = 0;</div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span> </div>
-<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span> </div>
-<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>    <span class="comment">// Methods</span></div>
-<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span> </div>
-<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>    <span class="keywordtype">void</span> addToIndex(<span class="keyword">const</span> SegmentString* segStr);</div>
-<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span> </div>
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>    <span class="keywordtype">void</span> addEdges(std::vector&lt;const SegmentString*&gt;&amp; segStrings);</div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span> </div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span></div>
+<div class="foldopen" id="foldopen00056" data-start="{" data-end="};">
+<div class="line"><a id="l00056" name="l00056"></a><span class="lineno"><a class="line" href="classgeos_1_1operation_1_1relateng_1_1EdgeSetIntersector.html">   56</a></span><span class="keyword">class </span>GEOS_DLL EdgeSetIntersector {</div>
+<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>    <span class="keyword">using </span>Envelope = <a class="code hl_class" href="classgeos_1_1geom_1_1Envelope.html">geos::geom::Envelope</a>;</div>
+<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>    <span class="keyword">using </span>Geometry = <a class="code hl_class" href="classgeos_1_1geom_1_1Geometry.html">geos::geom::Geometry</a>;</div>
+<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> ItemType&gt;</div>
+<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>    <span class="keyword">using </span>TemplateSTRtree = geos::index::strtree::TemplateSTRtree&lt;ItemType&gt;;</div>
+<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>    <span class="keyword">using </span>MonotoneChain = <a class="code hl_class" href="classgeos_1_1index_1_1chain_1_1MonotoneChain.html">geos::index::chain::MonotoneChain</a>;</div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>    <span class="keyword">using </span>SegmentString = <a class="code hl_class" href="classgeos_1_1noding_1_1SegmentString.html">geos::noding::SegmentString</a>;</div>
+<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>    <span class="keyword">using </span>EdgeSegmentIntersector = geos::operation::relateng::EdgeSegmentIntersector;</div>
+<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span> </div>
+<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span> </div>
+<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>    <span class="comment">// Members</span></div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>    std::vector&lt;MonotoneChain&gt; monoChainsA;</div>
+<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>    std::size_t overlapCounter = 0;</div>
 <div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span> </div>
-<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span><span class="keyword">public</span>:</div>
-<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span> </div>
-<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>    EdgeSetIntersector(</div>
-<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>        std::vector&lt;const SegmentString*&gt;&amp; edgesA,</div>
-<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>        std::vector&lt;const SegmentString*&gt;&amp; edgesB,</div>
-<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>        <span class="keyword">const</span> Envelope* env)</div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>        : envelope(env)</div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>        {</div>
-<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>            addEdges(edgesA);</div>
-<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>            addEdges(edgesB);</div>
-<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>            <span class="comment">// build index to ensure thread-safety</span></div>
-<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>            <span class="comment">// index.build();</span></div>
-<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>        };</div>
+<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span> </div>
+<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>    <span class="comment">// Methods</span></div>
+<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span> </div>
+<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> addMonotoneChains(<span class="keyword">const</span> SegmentString* segStr,</div>
+<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>        <span class="keyword">const</span> Envelope* env,</div>
+<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>        std::vector&lt;MonotoneChain&gt;&amp; chains);</div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span> </div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>    <span class="keyword">static</span> std::vector&lt;MonotoneChain&gt; createMonotoneChains(<span class="keyword">const</span> std::vector&lt;const SegmentString*&gt;&amp; edges) {</div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>        <span class="keywordflow">return</span> createMonotoneChains(edges, <span class="keyword">nullptr</span>);</div>
+<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>    }</div>
+<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span> </div>
+<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>    <span class="keyword">static</span> std::vector&lt;MonotoneChain&gt; createMonotoneChains(<span class="keyword">const</span> std::vector&lt;const SegmentString*&gt;&amp; segStrings,</div>
+<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>        <span class="keyword">const</span> Envelope* env);</div>
 <div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span> </div>
-<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>    <span class="keywordtype">void</span> process(EdgeSegmentIntersector&amp; intersector);</div>
+<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>    <span class="keyword">static</span> std::vector&lt;const MonotoneChain *&gt; extractChains(<span class="keyword">const</span> std::vector&lt;MonotoneChain&gt; &amp;chains, <span class="keyword">const</span> Envelope *env);</div>
 <div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span> </div>
-<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span> </div>
-<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>};</div>
-<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span> </div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>} <span class="comment">// namespace geos.operation.relateng</span></div>
-<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>} <span class="comment">// namespace geos.operation</span></div>
-<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>} <span class="comment">// namespace geos</span></div>
-<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span> </div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span><span class="keyword">public</span>:</div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span> </div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>    <span class="keyword">explicit</span> EdgeSetIntersector(</div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>        std::vector&lt;const SegmentString*&gt;&amp; edgesA)</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>            : monoChainsA(createMonotoneChains(edgesA))</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>        {};</div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span></div>
+<div class="line"><a id="l00104" name="l00104"></a><span class="lineno"><a class="line" href="classgeos_1_1operation_1_1relateng_1_1EdgeSetIntersector.html#ad74c86b1108f2e68afaf02791d3185b3">  104</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="classgeos_1_1operation_1_1relateng_1_1EdgeSetIntersector.html#ad74c86b1108f2e68afaf02791d3185b3">process</a>(std::vector&lt;const SegmentString*&gt;&amp; edgesB, <span class="keyword">const</span> Envelope* constraintEnv, EdgeSegmentIntersector&amp; intersector);</div>
+<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span> </div>
+<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>    <span class="keywordtype">void</span> <a class="code hl_function" href="classgeos_1_1operation_1_1relateng_1_1EdgeSetIntersector.html#ad74c86b1108f2e68afaf02791d3185b3">process</a>(<span class="keyword">const</span> std::vector&lt;const MonotoneChain*&gt;&amp; monoChains, EdgeSegmentIntersector&amp; intersector);</div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span> </div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span> </div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>};</div>
+</div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span> </div>
+<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>} <span class="comment">// namespace geos.operation.relateng</span></div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>} <span class="comment">// namespace geos.operation</span></div>
+<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>} <span class="comment">// namespace geos</span></div>
+<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span> </div>
 <div class="ttc" id="aclassgeos_1_1geom_1_1Envelope_html"><div class="ttname"><a href="classgeos_1_1geom_1_1Envelope.html">geos::geom::Envelope</a></div><div class="ttdoc">An Envelope defines a rectangulare region of the 2D coordinate plane.</div><div class="ttdef"><b>Definition</b> Envelope.h:59</div></div>
 <div class="ttc" id="aclassgeos_1_1geom_1_1Geometry_html"><div class="ttname"><a href="classgeos_1_1geom_1_1Geometry.html">geos::geom::Geometry</a></div><div class="ttdoc">Basic implementation of Geometry, constructed and destructed by GeometryFactory.</div><div class="ttdef"><b>Definition</b> Geometry.h:201</div></div>
+<div class="ttc" id="aclassgeos_1_1index_1_1chain_1_1MonotoneChain_html"><div class="ttname"><a href="classgeos_1_1index_1_1chain_1_1MonotoneChain.html">geos::index::chain::MonotoneChain</a></div><div class="ttdoc">Monotone Chains are a way of partitioning the segments of a linestring to allow for fast searching of...</div><div class="ttdef"><b>Definition</b> index/chain/MonotoneChain.h:85</div></div>
 <div class="ttc" id="aclassgeos_1_1noding_1_1SegmentString_html"><div class="ttname"><a href="classgeos_1_1noding_1_1SegmentString.html">geos::noding::SegmentString</a></div><div class="ttdoc">An interface for classes which represent a sequence of contiguous line segments.</div><div class="ttdef"><b>Definition</b> SegmentString.h:49</div></div>
+<div class="ttc" id="aclassgeos_1_1operation_1_1relateng_1_1EdgeSetIntersector_html_ad74c86b1108f2e68afaf02791d3185b3"><div class="ttname"><a href="classgeos_1_1operation_1_1relateng_1_1EdgeSetIntersector.html#ad74c86b1108f2e68afaf02791d3185b3">geos::operation::relateng::EdgeSetIntersector::process</a></div><div class="ttdeci">void process(std::vector&lt; const SegmentString * &gt; &amp;edgesB, const Envelope *constraintEnv, EdgeSegmentIntersector &amp;intersector)</div></div>
 <div class="ttc" id="anamespacegeos_1_1geom_html"><div class="ttname"><a href="namespacegeos_1_1geom.html">geos::geom</a></div><div class="ttdef"><b>Definition</b> Angle.h:26</div></div>
 <div class="ttc" id="anamespacegeos_1_1noding_html"><div class="ttname"><a href="namespacegeos_1_1noding.html">geos::noding</a></div><div class="ttdoc">Classes to compute nodings for arrangements of line segments and line segment sequences.</div><div class="ttdef"><b>Definition</b> CoverageCleaner.h:42</div></div>
 <div class="ttc" id="anamespacegeos_1_1operation_html"><div class="ttname"><a href="namespacegeos_1_1operation.html">geos::operation</a></div><div class="ttdoc">Provides classes for implementing operations on geometries.</div><div class="ttdef"><b>Definition</b> CleanCoverage.h:34</div></div>
