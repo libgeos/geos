@@ -729,4 +729,17 @@ void object::test<35>()
 }
 
 
+// https://github.com/libgeos/geos/issues/1674
+template<>
+template<>
+void object::test<36>()
+{
+    set_test_name("An eroded bump should not leave detached pieces");
+    auto geom = wktreader.read(
+        "POLYGON ((-48 -32, 0 -32, 0 -8, 4 -7, 7 -4, 8 0,"
+        " 7 4, 4 7, 0 8, 0 32, -48 32, -48 -32))");
+    auto result = BufferOp::bufferOp(geom.get(), -13, 1);
+    checkValidPolygon(*result);
+}
+
 } // namespace tut

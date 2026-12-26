@@ -20,6 +20,7 @@
 
 #include <geos/export.h>
 
+#include <optional>
 #include <vector>
 
 #include <geos/algorithm/LineIntersector.h> // for composition
@@ -91,6 +92,8 @@ public:
 
     void initSideSegments(const geom::Coordinate& nS1,
                           const geom::Coordinate& nS2, int nSide);
+
+    void initRingSegments(const geom::CoordinateSequence& ring, int nSide);
 
     /// Get coordinates by taking ownership of them
     ///
@@ -243,6 +246,9 @@ private:
     algorithm::LineIntersector li;
 
     geom::Coordinate s0, s1, s2;
+
+    // Start of the current offset after trimming at the previous corner.
+    std::optional<geom::CoordinateXY> previousJoin;
 
     geom::LineSegment seg0;
 
