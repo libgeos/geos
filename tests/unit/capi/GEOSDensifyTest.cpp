@@ -243,4 +243,30 @@ void object::test<15>()
     ensure_equals(toWKT(result_), "GEOMETRYCOLLECTION (LINESTRING (0 0, 1 1, 0 0), MULTILINESTRING ((10 10, 11 11, 10 10), (0 0, 30 0, 30 30, 0 30, 0 0)))");
 }
 
+template<>
+template<>
+void object::test<16>()
+{
+    set_test_name("Polygon with empty hole");
+
+    testDensify(
+        "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0), EMPTY)",
+        "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))",
+        10.0
+    );
+}
+
+template<>
+template<>
+void object::test<17>()
+{
+    set_test_name("MultiLineString with empty component");
+
+    testDensify(
+        "MULTILINESTRING (EMPTY, (0 0, 1 1))",
+        "LINESTRING (0 0, 1 1)",
+        10.0
+    );
+}
+
 } // namespace tut
