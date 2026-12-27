@@ -112,6 +112,10 @@ Densifier::densifyPoints(const CoordinateSequence& pts, double distanceTolerance
 {
     auto coordList = detail::make_unique<CoordinateSequence>(0, pts.hasZ(), pts.hasM());
 
+    if (pts.isEmpty()) {
+        return coordList;
+    }
+
     pts.forEachSegment([&coordList, distanceTolerance, precModel](const auto& p0, const auto& p1) {
         coordList->add(p0, false);
 
