@@ -93,7 +93,7 @@ public:
     void initSideSegments(const geom::Coordinate& nS1,
                           const geom::Coordinate& nS2, int nSide);
 
-    void initRingSegments(const geom::CoordinateSequence& ring, int nSide);
+    void addRingSegments(const geom::CoordinateSequence& ring, int nSide);
 
     /// Get coordinates by taking ownership of them
     ///
@@ -247,9 +247,6 @@ private:
 
     geom::Coordinate s0, s1, s2;
 
-    // Start of the current offset after trimming at the previous corner.
-    std::optional<geom::CoordinateXY> previousJoin;
-
     geom::LineSegment seg0;
 
     geom::LineSegment seg1;
@@ -346,12 +343,11 @@ private:
     ///
     void addOutsideTurn(int orientation, bool addStartPoint);
 
+    void addNextSegment(const geom::Coordinate& p, bool addStartPoint,
+                        std::optional<double> closingFactor);
+
     /// Adds the offset points for an inside (concave) turn
-    ///
-    /// @param orientation
-    /// @param addStartPoint
-    ///
-    void addInsideTurn(int orientation, bool addStartPoint);
+    void addInsideTurn(std::optional<double> closingFactor);
 
     /**
      * Adds points for a circular fillet around a reflex corner.

@@ -742,4 +742,22 @@ void object::test<36>()
     checkValidPolygon(*result);
 }
 
+template<>
+template<>
+void object::test<37>()
+{
+    set_test_name("Erosion of a bump with unequal trims is independent of winding");
+    // The rectangle is wider than two buffer radii. Every horizontal
+    // slice of the eroded polygon intersects the same rectangular core.
+    auto geom = wktreader.read(
+        "POLYGON ((-353 -352, 0 -352, 0 -91, 24 -83, 45 -62, 51 -46,"
+        " 55 -25, 60 21, 0 352, -353 352, -353 -352))");
+    auto reversed = geom->reverse();
+    auto forward = BufferOp::bufferOp(geom.get(), -176, 1);
+    auto backward = BufferOp::bufferOp(reversed.get(), -176, 1);
+    checkValidPolygon(*forward);
+    checkValidPolygon(*backward);
+    ensure_equals("area after reversing the ring", forward->getArea(), backward->getArea(), 1e-8);
+}
+
 } // namespace tut

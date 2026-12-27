@@ -16,6 +16,7 @@
  *
  **********************************************************************/
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <vector>
@@ -119,7 +120,6 @@ void
 OffsetSegmentGenerator::initSideSegments(const Coordinate& nS1,
         const Coordinate& nS2, int nSide)
 {
-    previousJoin.reset();
     s1 = nS1;
     s2 = nS2;
     side = nSide;
@@ -127,43 +127,102 @@ OffsetSegmentGenerator::initSideSegments(const Coordinate& nS1,
     computeOffsetSegment(seg1, side, distance, offset1);
 }
 
+// The two corners can each trim less than the length of a shared
+// segment and still consume it between them. Close the corner with
+// the longer trim, independent of which way we traverse the ring.
+static std::optional<double>
+overlapFactor(double before, double trim, double after,
+              double len0, double len1, double defaultFactor)
+{
+    const bool overlap0 = before > 0 && before <= trim && before + trim > len0;
+    const bool overlap1 = after > 0 && after <= trim && after + trim > len1;
+    if (!overlap0 && !overlap1) {
+        return std::nullopt;
+    }
+
+    // On a dense arc, both ends of both segments can be trimmed
+    // past the midpoint. Long closing segments would then cross
+    // near the centre of curvature. Keep the step towards the
+    // corner below the fraction of the combined trims that overlaps.
+    if (std::min(before, trim) > len0 / 2 && std::min(trim, after) > len1 / 2) {
+        const double overlap = std::max(1 - len0 / (before + trim), 1 - len1 / (trim + after));
+        return defaultFactor + (1 - overlap) / overlap;
+    }
+    return defaultFactor;
+}
+
 /*public*/
 void
-OffsetSegmentGenerator::initRingSegments(const CoordinateSequence& ring, int nSide)
+OffsetSegmentGenerator::addRingSegments(const CoordinateSequence& ring, int nSide)
 {
     if (ring.size() < 3) {
         throw util::IllegalArgumentException("Too few points to initialize a ring offset");
     }
     const auto n = ring.size() - 1;
     initSideSegments(ring[n - 1], ring[0], nSide);
-    if (n < 3 || bufParams.getJoinStyle() != BufferParameters::JOIN_ROUND
-            || (nSide == Position::LEFT) != Orientation::isCCW(&ring)) {
+
+    // Limit the extra checks to inward offsets of non-convex rings.
+    // Extra vertices on convex rings interfere with the inversion test.
+    const int inside = side == Position::LEFT ? Orientation::COUNTERCLOCKWISE : Orientation::CLOCKWISE;
+    bool checkOverlap = false;
+    if (n >= 3 && bufParams.getJoinStyle() == BufferParameters::JOIN_ROUND
+            && (side == Position::LEFT) == Orientation::isCCW(&ring)) {
+        for (std::size_t i = 0; i < n; ++i) {
+            if (Orientation::index(ring[i ? i - 1 : n - 1], ring[i], ring[i + 1]) == -inside) {
+                checkOverlap = true;
+                break;
+            }
+        }
+    }
+    if (!checkOverlap) {
+        for (std::size_t i = 0; i < n; ++i) {
+            addNextSegment(ring[i + 1], i != 0);
+        }
         return;
     }
 
-    // Look for a re-entrant corner. A convex ring cannot split on
-    // erosion. Extra vertices could foil the small-ring inversion check.
-    for (std::size_t i = 0; i < n; ++i) {
-        const int turn = Orientation::index(ring[i ? i - 1 : n - 1], ring[i], ring[i + 1]);
-        if ((nSide == Position::RIGHT && turn == Orientation::COUNTERCLOCKWISE)
-                || (nSide == Position::LEFT && turn == Orientation::CLOCKWISE)) {
-            // Include the trim at the last vertex when processing the first one.
-            previousJoin = offset1.p0;
-            if (ring[n - 2] != ring[n - 1]) {
-                computeOffsetSegment(LineSegment(ring[n - 2], ring[n - 1]), side, distance, offset0);
-                li.computeIntersection(offset0.p0, offset0.p1, offset1.p0, offset1.p1);
-                if (li.hasIntersection()) {
-                    previousJoin = li.getIntersection(0);
-                }
-            }
-            break;
+    // An inside join cuts the same length off each incident offset.
+    // Measure it before replacing any joins, including across the seam.
+    auto trimAt = [&](std::size_t i) -> double {
+        const auto& a = ring[i ? i - 1 : n - 1];
+        const auto& b = ring[i];
+        const auto& c = ring[i + 1];
+        if (Orientation::index(a, b, c) != inside) {
+            return 0;
         }
+        LineSegment prev, next;
+        computeOffsetSegment(LineSegment(a, b), side, distance, prev);
+        computeOffsetSegment(LineSegment(b, c), side, distance, next);
+        li.computeIntersection(prev.p0, prev.p1, next.p0, next.p1);
+        return li.hasIntersection() ? li.getIntersection(0).distance(prev.p1) : 0;
+    };
+
+    double before = trimAt(n - 1);
+    const double first = trimAt(0);
+    double trim = first;
+    double len0 = ring[n - 1].distance(ring[0]);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double after = i + 1 < n ? trimAt(i + 1) : first;
+        const double len1 = ring[i].distance(ring[i + 1]);
+        auto factor = overlapFactor(before, trim, after, len0, len1, closingSegLengthFactor);
+        addNextSegment(ring[i + 1], i != 0, factor);
+        before = trim;
+        trim = after;
+        len0 = len1;
     }
 }
 
 /*public*/
 void
 OffsetSegmentGenerator::addNextSegment(const Coordinate& p, bool addStartPoint)
+{
+    addNextSegment(p, addStartPoint, std::nullopt);
+}
+
+/*private*/
+void
+OffsetSegmentGenerator::addNextSegment(const Coordinate& p, bool addStartPoint,
+        std::optional<double> closingFactor)
 {
 
     // do nothing if points are equal
@@ -189,9 +248,6 @@ OffsetSegmentGenerator::addNextSegment(const Coordinate& p, bool addStartPoint)
         (orientation == Orientation::COUNTERCLOCKWISE
          && side == Position::RIGHT);
 
-    if (previousJoin && (orientation == 0 || outsideTurn)) {
-        previousJoin = offset1.p0;
-    }
     if(orientation == 0) {
         // lines are collinear
         addCollinear(addStartPoint);
@@ -201,7 +257,7 @@ OffsetSegmentGenerator::addNextSegment(const Coordinate& p, bool addStartPoint)
     }
     else {
         // inside turn
-        addInsideTurn(orientation, addStartPoint);
+        addInsideTurn(closingFactor);
     }
 }
 
@@ -429,36 +485,16 @@ OffsetSegmentGenerator::addOutsideTurn(int orientation, bool addStartPoint)
 
 /* private */
 void
-OffsetSegmentGenerator::addInsideTurn(int orientation, bool addStartPoint)
+OffsetSegmentGenerator::addInsideTurn(std::optional<double> closingFactor)
 {
-    ::geos::ignore_unused_variable_warning(orientation);
-    ::geos::ignore_unused_variable_warning(addStartPoint);
-
-    double factor = closingSegLengthFactor;
-    // add intersection point of offset segments (if any)
-    li.computeIntersection(offset0.p0, offset0.p1, offset1.p0, offset1.p1);
-    if(li.hasIntersection()) {
-        const Coordinate& p = li.getIntersection(0);
-        if (!previousJoin) {
-            segList.addPt(p);
+    if (!closingFactor) {
+        li.computeIntersection(offset0.p0, offset0.p1, offset1.p0, offset1.p1);
+        if (li.hasIntersection()) {
+            segList.addPt(li.getIntersection(0));
             return;
         }
-        const double dx = offset0.p1.x - offset0.p0.x;
-        const double dy = offset0.p1.y - offset0.p0.y;
-        const double overlap = (previousJoin->x - p.x) * dx + (previousJoin->y - p.y) * dy;
-        if (overlap <= 0) {
-            segList.addPt(p);
-            previousJoin = p;
-            return;
-        }
-        // Both trims fit individually, but together they reverse the offset.
-        // Use a closing segment instead. Move halfway through the fraction
-        // of the combined trims that overlaps, to limit crossings on dense arcs.
-        factor = 1 + 2 * (dx * dx + dy * dy) / overlap;
     }
-    if (previousJoin) {
-        previousJoin = offset1.p0;
-    }
+    const double factor = closingFactor.value_or(closingSegLengthFactor);
 
     // If the offsets do not intersect or their trims overlap, use
     // a "closing segment" to keep the buffer curve continuous,

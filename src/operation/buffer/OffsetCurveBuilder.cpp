@@ -415,12 +415,7 @@ OffsetCurveBuilder::computeRingBufferCurve(const CoordinateSequence& inputPts,
         BufferInputLineSimplifier::simplify(inputPts, distTol);
     const CoordinateSequence& simp = *simp_;
 
-    auto n = simp.size() - 1;
-    segGen.initRingSegments(simp, side);
-    for(std::size_t i = 1; i <= n; i++) {
-        bool addStartPoint = i != 1;
-        segGen.addNextSegment(simp[i], addStartPoint);
-    }
+    segGen.addRingSegments(simp, side);
     segGen.closeRing();
 }
 
