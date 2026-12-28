@@ -101,13 +101,14 @@ RelateNode::addEdges(const NodeSection* ns)
         //-- assumes node edges have CW orientation (as per JTS norm)
         //-- entering edge - interior on L
         const RelateEdge* e0 = addAreaEdge(ns->isA(), ns->getVertex(0), false);
+        //-- must be done before adding e1, which may be placed between e0 and its previous edge
+        updateIfAreaPrev(ns->isA(), indexOf(edges, e0));
         //-- exiting edge - interior on R
         const RelateEdge* e1 = addAreaEdge(ns->isA(), ns->getVertex(1), true);
 
         std::size_t index0 = indexOf(edges, e0);
         std::size_t index1 = indexOf(edges, e1);
         updateEdgesInArea(ns->isA(), index0, index1);
-        updateIfAreaPrev(ns->isA(), index0);
         updateIfAreaNext(ns->isA(), index1);
     }
 }
@@ -131,6 +132,8 @@ void
 RelateNode::updateIfAreaPrev(bool isA, std::size_t index)
 {
     std::size_t indexPrev = prevIndex(edges, index);
+    if (indexPrev == index)
+        return;
     auto& edgePrev = edges[indexPrev];
     if (edgePrev->isInterior(isA, Position::LEFT)) {
         std::unique_ptr<RelateEdge>& edge = edges[index];

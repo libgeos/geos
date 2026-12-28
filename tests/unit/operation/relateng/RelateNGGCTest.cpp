@@ -355,5 +355,17 @@ void object::test<25> ()
     checkCoversCoveredBy(b, a, true);}
 
 
+// testOverlappingPolygonsAtNotchVertex
+// see https://github.com/libgeos/geos/issues/1691
+template<>
+template<>
+void object::test<26> ()
+{
+    std::string a = "GEOMETRYCOLLECTION (POLYGON ((0 0, 2 0, 2 2, 1 1, 0 2, 0 0)), POLYGON ((0 1, 2 1, 2 2, 0 2, 0 1)))";
+    checkRelate(a, "POINT (1 1)", "0F2FF1FF2");
+    checkRelate(a, "LINESTRING (1 0.5, 1 1.5)", "102FF1FF2");
+}
+
+
 
 } // namespace tut
