@@ -2,10 +2,12 @@
 // Test Suite for geos::algorithm::MinimumAreaRectangle
 
 #include <tut/tut.hpp>
+#include <tut/tut_macros.hpp>
 // geos
 #include <geos/algorithm/MinimumAreaRectangle.h>
 #include <geos/io/WKTReader.h>
 #include <geos/geom/Geometry.h>
+#include <geos/util/IllegalArgumentException.h>
 #include <utility.h>
 // std
 #include <string>
@@ -173,6 +175,20 @@ void object::test<12>()
     checkMinRectangle(
         "POLYGON ((-100 -100, -100 100, 100 100, 100 -100, -100 -100))",
         "POLYGON ((-100 -100, -100 100, 100 100, 100 -100, -100 -100))");
+}
+
+// https://github.com/libgeos/geos/issues/1569
+// rectangle areas overflow to Inf; avoid out-of-bounds read
+template<>
+template<>
+void object::test<13>()
+{
+    set_test_name("testAreaOverflow");
+
+    std::unique_ptr<Geometry> geom = reader_.read(
+        "POLYGON ((0 0, 1e200 0, 1e200 1e200, 0 1e200, 0 0))");
+    ensure_THROW(MinimumAreaRectangle::getMinimumRectangle(geom.get()),
+                 geos::util::IllegalArgumentException);
 }
 
 

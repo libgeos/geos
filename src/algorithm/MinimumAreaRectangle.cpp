@@ -153,6 +153,11 @@ MinimumAreaRectangle::computeConvexRing(const CoordinateSequence* ring)
             minRectangleRightIndex = rightSideIndex;
         }
     }
+    //-- no rectangle is selected if every area is Inf or NaN,
+    //-- which happens when computations overflow for very large coordinates
+    if (minRectangleBaseIndex == NO_COORD_INDEX) {
+        throw util::IllegalArgumentException("MinimumAreaRectangle: rectangle area is not finite");
+    }
     return Rectangle::createFromSidePts(
         ring->getAt<CoordinateXY>(minRectangleBaseIndex),
         ring->getAt<CoordinateXY>(minRectangleBaseIndex + 1),
