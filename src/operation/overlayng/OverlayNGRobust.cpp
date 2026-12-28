@@ -111,6 +111,7 @@ OverlayNGRobust::Overlay(const Geometry* geom0, const Geometry* geom1, int opCod
         std::cerr << "Using floating point overlay." << std::endl;
 #endif
         result = OverlayNG::overlay(geom0, geom1, opCode, &PM_FLOAT);
+        checkResultEnvelope(geom0, geom1, opCode, result.get());
 
         // Simple noding with no validation
         // There are cases where this succeeds with invalid noding (e.g. STMLF 1608).
@@ -247,7 +248,29 @@ std::unique_ptr<Geometry>
 OverlayNGRobust::overlaySnapTol(const Geometry* geom0, const Geometry* geom1, int opCode, double snapTol)
 {
     noding::snap::SnappingNoder snapNoder(snapTol);
-    return OverlayNG::overlay(geom0, geom1, opCode, &snapNoder);
+    std::unique_ptr<Geometry> result = OverlayNG::overlay(geom0, geom1, opCode, &snapNoder);
+    checkResultEnvelope(geom0, geom1, opCode, result.get());
+    return result;
+}
+
+/*private static*/
+void
+OverlayNGRobust::checkResultEnvelope(const Geometry* geom0, const Geometry* geom1, int opCode, const Geometry* result)
+{
+    /**
+     * Only polygonal inputs are checked.
+     * The result does not include zero-length lines, so a correct result could be rejected,
+     * and snapping a geometry to itself removes points.
+     */
+    if (! geom0->isPolygonal() || ! geom1->isPolygonal())
+        return;
+
+    //-- there are no other strategies for curved geometries
+    if (geom0->hasCurvedComponents() || geom1->hasCurvedComponents())
+        return;
+
+    if (! OverlayUtil::isResultEnvelopeConsistent(geom0, geom1, opCode, result))
+        throw geos::util::TopologyException("Result envelope inconsistent with overlay operation");
 }
 
 /*public static*/

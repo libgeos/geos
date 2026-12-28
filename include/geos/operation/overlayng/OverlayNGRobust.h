@@ -58,6 +58,8 @@ namespace overlayng { // geos.operation.overlayng
  * not produce a valid noding.
  * This requires the use of a {@link noding::ValidatingNoder}
  * in order to check the results of using a floating noder.
+ * For polygonal inputs the envelope of the result is checked as well,
+ * since some wrong results do not cause an exception.
  *
  * @author Martin Davis
  */
@@ -83,6 +85,13 @@ private:
 
     static std::unique_ptr<Geometry> overlaySnapTol(
         const Geometry* geom0, const Geometry* geom1, int opCode, double snapTol);
+
+    /**
+    * Throws a TopologyException if the result envelope is not consistent
+    * with the inputs, so that the next strategy is tried.
+    */
+    static void checkResultEnvelope(
+        const Geometry* geom0, const Geometry* geom1, int opCode, const Geometry* result);
 
     static double snapTolerance(const Geometry* geom);
 

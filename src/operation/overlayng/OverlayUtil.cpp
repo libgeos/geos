@@ -25,6 +25,8 @@
 #include <geos/operation/overlayng/RobustClipEnvelopeComputer.h>
 #include <geos/util/Assert.h>
 
+#include <algorithm>
+#include <cmath>
 
 
 namespace geos {      // geos
@@ -274,6 +276,72 @@ OverlayUtil::isResultAreaConsistent(
         break;
     }
     return isConsistent;
+}
+
+/*
+ * Tests if an envelope covers a target envelope,
+ * except for a fraction of the target size plus a distance.
+ */
+static bool
+coversMost(const Envelope& env, const Envelope& target, double tolFraction, double distance)
+{
+    if (target.isNull()) return true;
+    if (env.isNull()) return false;
+    const double tol = tolFraction * std::max(target.getWidth(), target.getHeight()) + distance;
+    return env.getMinX() <= target.getMinX() + tol
+        && env.getMaxX() >= target.getMaxX() - tol
+        && env.getMinY() <= target.getMinY() + tol
+        && env.getMaxY() >= target.getMaxY() - tol;
+}
+
+/* public static */
+bool
+OverlayUtil::isResultEnvelopeConsistent(
+    const Geometry* geom0, const Geometry* geom1,
+    int opCode, const Geometry* result)
+{
+    if (geom0 == nullptr || geom1 == nullptr)
+        return true;
+
+    const Envelope& envA = *geom0->getEnvelopeInternal();
+    const Envelope& envB = *geom1->getEnvelopeInternal();
+    const Envelope& envResult = *result->getEnvelopeInternal();
+
+    if (envA.isNull() || envB.isNull() || ! envA.isfinite() || ! envB.isfinite())
+        return true;
+
+    //-- allow for the distance a vertex can move due to snapping
+    Envelope envAll(envA);
+    envAll.expandToInclude(envB);
+    const double magnitude = std::max({ std::abs(envAll.getMinX()), std::abs(envAll.getMaxX()),
+                                        std::abs(envAll.getMinY()), std::abs(envAll.getMaxY()) });
+    const double snapTol = ENVELOPE_SNAP_TOLERANCE * magnitude;
+    const double tol = ENVELOPE_HEURISTIC_TOLERANCE;
+
+    switch (opCode) {
+    case OverlayNG::INTERSECTION:
+        return coversMost(envA, envResult, tol, snapTol)
+            && coversMost(envB, envResult, tol, snapTol);
+    case OverlayNG::DIFFERENCE: {
+        //-- the extremes of A are either in the result or in B
+        Envelope env(envResult);
+        env.expandToInclude(envB);
+        return coversMost(envA, envResult, tol, snapTol)
+            && coversMost(env, envA, tol, snapTol);
+    }
+    case OverlayNG::SYMDIFFERENCE: {
+        //-- the extremes of the inputs are either in the result or in both inputs
+        Envelope env;
+        envA.intersection(envB, env);
+        env.expandToInclude(envResult);
+        return coversMost(env, envA, tol, snapTol)
+            && coversMost(env, envB, tol, snapTol);
+    }
+    case OverlayNG::UNION:
+        return coversMost(envResult, envA, tol, snapTol)
+            && coversMost(envResult, envB, tol, snapTol);
+    }
+    return true;
 }
 
 

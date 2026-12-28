@@ -18,6 +18,7 @@
   - GEOSisSimpleDetail returns locations with input SRID (Sandro Santilli)
   - CircularString: clear cached arcs when coordinates change (Alejandro Pacheco)
   - Faster reading and writing of hex WKB (GH-1600; Parker Loflin, Dan Baston)
+  - OverlayNG: detect results with an inconsistent envelope (GH-965, GH-1620, Naman Singh)
 
 ## Changes in 3.15.0
 2026-09-01

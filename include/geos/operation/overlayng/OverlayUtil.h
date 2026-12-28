@@ -67,6 +67,9 @@ private:
     static constexpr double SAFE_ENV_BUFFER_FACTOR = 0.1;
     static constexpr int SAFE_ENV_GRID_FACTOR = 3;
     static constexpr double AREA_HEURISTIC_TOLERANCE = 0.1;
+    static constexpr double ENVELOPE_HEURISTIC_TOLERANCE = 0.1;
+    //-- fraction of the ordinate magnitude, larger than any snapping tolerance used by OverlayNGRobust
+    static constexpr double ENVELOPE_SNAP_TOLERANCE = 1e-7;
 
     /**
     * Computes an envelope which covers the extent of the result of
@@ -196,6 +199,27 @@ public:
     * @return true if the result area is consistent
     */
     static bool isResultAreaConsistent(
+        const Geometry* geom0, const Geometry* geom1,
+        int opCode, const Geometry* result);
+
+    /**
+    * A heuristic check for overlay result correctness
+    * comparing the envelopes of the input and result.
+    * It detects results which are missing part of the inputs, or an intersection
+    * or difference which is too large, where the areas look plausible
+    * (e.g. https://github.com/libgeos/geos/issues/965).
+    * <p>
+    * <b>Note:</b> - this check is only safe for polygonal inputs,
+    * and if the precision model is floating.
+    * It should also be safe for snapping noding if the distance tolerance is reasonably small.
+    *
+    * @param geom0 input geometry 0
+    * @param geom1 input geometry 1
+    * @param opCode the overlay opcode
+    * @param result the overlay result
+    * @return true if the result envelope is consistent
+    */
+    static bool isResultEnvelopeConsistent(
         const Geometry* geom0, const Geometry* geom1,
         int opCode, const Geometry* result);
 
