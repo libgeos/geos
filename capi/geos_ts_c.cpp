@@ -141,51 +141,32 @@
 #include <sstream>
 #include <string>
 #include <memory>
+#include <type_traits>
 
 #ifdef _MSC_VER
 #pragma warning(disable : 4099)
 #endif
 
-// Some extra magic to make type declarations in geos_c.h work -
-// for cross-checking of types in header.
-// NOTE: the below defines or struct definition must be kept in exact
-// sync between geos_c.cpp and geos_ts_c.cpp to avoid C++ One Definition Rule
-// violations.
-#define GEOSGeometry geos::geom::Geometry
-#define GEOSPreparedGeometry geos::geom::prep::PreparedGeometry
-#define GEOSClusterInfo geos::operation::cluster::Clusters
-#define GEOSCoordSequence geos::geom::CoordinateSequence
-#define GEOSCurveToLineParams geos::algorithm::CurveToLineParams
-#define GEOSBufferParams geos::operation::buffer::BufferParameters
-#define GEOSLineToCurveParams geos::algorithm::LineToCurveParams
-#define GEOSSTRtree geos::index::strtree::TemplateSTRtree<void*>
-#define GEOSWKTReader geos::io::WKTReader
-#define GEOSWKTWriter geos::io::WKTWriter
-#define GEOSWKBReader geos::io::WKBReader
-#define GEOSWKBWriter geos::io::WKBWriter
-#define GEOSGeoJSONReader geos::io::GeoJSONReader
-#define GEOSGeoJSONWriter geos::io::GeoJSONWriter
+#include "geos_c.h"
 
 // Implementation struct for the GEOSCoverageCleanParams object
-typedef struct {
+struct GEOSCoverageCleanParams_t {
     double snappingDistance;
     int    overlapMergeStrategy;
     double gapMaximumWidth;
-} GEOSCoverageCleanParams;
+};
 
 // Implementation struct for the GEOSMakeValidParams object
-typedef struct {
+struct GEOSMakeValidParams_t {
     int method;
     int keepCollapsed;
-} GEOSMakeValidParams;
+};
 
 // Implementation struct for the GEOSisSimpleParams object
-typedef struct {
+struct GEOSisSimpleParams_t {
     bool findAllLocations;
     int boundaryNodeRule;
-} GEOSisSimpleParams;
-
-#include "geos_c.h"
+};
 
 // Intentional, to allow non-standard C elements like C99 functions to be
 // imported through C++ headers of C library, like <cmath>.
@@ -273,8 +254,8 @@ typedef struct GEOSContextHandle_HS {
     int WKBByteOrder;
     int initialized;
     std::unique_ptr<Point> point2d;
-    std::optional<GEOSLineToCurveParams> lineToCurveParams;
-    std::optional<GEOSCurveToLineParams> curveToLineParams;
+    std::optional<geos::algorithm::LineToCurveParams> lineToCurveParams;
+    std::optional<geos::algorithm::CurveToLineParams> curveToLineParams;
     geos::util::ProgressFunction progressFunction;
 
     GEOSContextHandle_HS()
@@ -530,7 +511,7 @@ public:
 //## PROTOTYPES #############################################
 
 extern "C" const char GEOS_DLL* GEOSjtsport();
-extern "C" char GEOS_DLL* GEOSasText(Geometry* g1);
+extern "C" char GEOS_DLL* GEOSasText(GEOSGeometry* g1);
 
 
 namespace { // anonymous
@@ -617,7 +598,68 @@ struct ReportsProgress {
 // reporting.
 using NoProgress = ReportsProgress;
 
+template <typename T, typename = void>
+struct is_complete : std::false_type {};
+
+template <typename T>
+struct is_complete<T, std::void_t<decltype(sizeof(T))>> : std::true_type {};
+
+template <typename T, typename = void>
+struct is_geometry_type : std::false_type {};
+
+template <typename T>
+struct is_geometry_type<T, std::enable_if_t<is_complete<T>::value>>
+    : std::is_base_of<geos::geom::Geometry, T> {};
+
+#define GEOS_CAPI_HANDLE_CASTS(CapiType, CppType) \
+    [[maybe_unused]] inline CapiType* to_capi(CppType* p) { return reinterpret_cast<CapiType*>(p); } \
+    [[maybe_unused]] inline const CapiType* to_capi(const CppType* p) { return reinterpret_cast<const CapiType*>(p); } \
+    [[maybe_unused]] inline CppType* to_cpp(CapiType* p) { return reinterpret_cast<CppType*>(p); } \
+    [[maybe_unused]] inline const CppType* to_cpp(const CapiType* p) { return reinterpret_cast<const CppType*>(p); }
+
+GEOS_CAPI_HANDLE_CASTS(GEOSGeometry, geos::geom::Geometry)
+GEOS_CAPI_HANDLE_CASTS(GEOSPreparedGeometry, geos::geom::prep::PreparedGeometry)
+GEOS_CAPI_HANDLE_CASTS(GEOSClusterInfo, geos::operation::cluster::Clusters)
+GEOS_CAPI_HANDLE_CASTS(GEOSCoordSequence, geos::geom::CoordinateSequence)
+GEOS_CAPI_HANDLE_CASTS(GEOSCurveToLineParams, geos::algorithm::CurveToLineParams)
+GEOS_CAPI_HANDLE_CASTS(GEOSBufferParams, geos::operation::buffer::BufferParameters)
+GEOS_CAPI_HANDLE_CASTS(GEOSLineToCurveParams, geos::algorithm::LineToCurveParams)
+GEOS_CAPI_HANDLE_CASTS(GEOSSTRtree, geos::index::strtree::TemplateSTRtree<void*>)
+GEOS_CAPI_HANDLE_CASTS(GEOSWKTReader, geos::io::WKTReader)
+GEOS_CAPI_HANDLE_CASTS(GEOSWKTWriter, geos::io::WKTWriter)
+GEOS_CAPI_HANDLE_CASTS(GEOSWKBReader, geos::io::WKBReader)
+GEOS_CAPI_HANDLE_CASTS(GEOSWKBWriter, geos::io::WKBWriter)
+GEOS_CAPI_HANDLE_CASTS(GEOSGeoJSONReader, geos::io::GeoJSONReader)
+GEOS_CAPI_HANDLE_CASTS(GEOSGeoJSONWriter, geos::io::GeoJSONWriter)
+
+#undef GEOS_CAPI_HANDLE_CASTS
+
+template <typename T,
+          std::enable_if_t<is_geometry_type<T>::value &&
+                           !std::is_same_v<geos::geom::Geometry, T> &&
+                           !std::is_const_v<T>, int> = 0>
+inline GEOSGeometry* to_capi(T* p) {
+    return reinterpret_cast<GEOSGeometry*>(static_cast<geos::geom::Geometry*>(p));
+}
+
+template <typename T,
+          std::enable_if_t<is_geometry_type<T>::value &&
+                           !std::is_same_v<geos::geom::Geometry, T>, int> = 0>
+inline const GEOSGeometry* to_capi(const T* p) {
+    return reinterpret_cast<const GEOSGeometry*>(static_cast<const geos::geom::Geometry*>(p));
+}
+
+template <typename T,
+          std::enable_if_t<!is_geometry_type<std::remove_cv_t<std::remove_pointer_t<T>>>::value, int> = 0>
+inline T to_capi(T x) {
+    return x;
+}
+
 } // namespace anonymous
+
+static InputGeometry convertToLineIfNeeded(GEOSContextHandle_t extHandle, const GEOSGeometry* g) {
+    return convertToLineIfNeeded(extHandle, to_cpp(g));
+}
 
 // Execute a lambda, using the given context handle to process errors.
 // Return errval on error.
@@ -655,7 +697,7 @@ inline auto execute(
 // Execute a lambda, using the given context handle to process errors.
 // Return nullptr on error.
 template<typename InterruptManagerType=InterruptManager, typename ProgressManagerType=DefaultProgress, typename F, typename std::enable_if<!std::is_void<decltype(std::declval<F>()())>::value, std::nullptr_t>::type = nullptr>
-inline auto execute(GEOSContextHandle_t extHandle, F&& f) -> decltype(f()) {
+inline auto execute(GEOSContextHandle_t extHandle, F&& f) -> decltype(to_capi(f())) {
     if (extHandle == nullptr) {
         throw std::runtime_error("context handle is uninitialized, call initGEOS");
     }
@@ -669,7 +711,7 @@ inline auto execute(GEOSContextHandle_t extHandle, F&& f) -> decltype(f()) {
     ProgressManagerType pc(handle);
 
     try {
-        return f();
+        return to_capi(f());
     } catch (const std::exception& e) {
         handle->ERROR_MESSAGE("%s", e.what());
     } catch (...) {
@@ -699,7 +741,7 @@ inline void execute(GEOSContextHandle_t extHandle, F&& f) {
 }
 
 template<typename F>
-Geometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, F&& f)
+GEOSGeometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, F&& f)
 {
     return execute(extHandle, [&]() {
         const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -712,7 +754,7 @@ Geometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const Geometry*
                 result = result->getCurved(extHandle->lineToCurveParams.value());
             }
 
-            result->setSRID(g1->getSRID());
+            result->setSRID(to_cpp(g1)->getSRID());
         }
 
         return result.release();
@@ -720,7 +762,7 @@ Geometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const Geometry*
 }
 
 template<typename InterruptManagerType=InterruptManager, typename ProgressManagerType=DefaultProgress, typename F>
-Geometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const Geometry* g1, F&& f)
+GEOSGeometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, F&& f)
 {
     return execute<InterruptManagerType, ProgressManagerType>(extHandle, [&]() {
         const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -731,7 +773,7 @@ Geometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const Geometry*
             g3 = g3->getCurved(extHandle->lineToCurveParams.value());
         }
 
-        g3->setSRID(g1->getSRID());
+        g3->setSRID(to_cpp(g1)->getSRID());
         return g3.release();
     });
 }
@@ -829,7 +871,7 @@ extern "C" {
     void GEOSContext_setCurveToLineParams_r(GEOSContextHandle_t extHandle, const GEOSCurveToLineParams* params)
     {
         if (params) {
-            extHandle->curveToLineParams = *params;
+            extHandle->curveToLineParams = *to_cpp(params);
         } else {
             extHandle->curveToLineParams = std::nullopt;
         }
@@ -838,7 +880,7 @@ extern "C" {
     void GEOSContext_setLineToCurveParams_r(GEOSContextHandle_t extHandle, const GEOSLineToCurveParams* params)
     {
         if (params) {
-            extHandle->lineToCurveParams = *params;
+            extHandle->lineToCurveParams = *to_cpp(params);
         } else {
             extHandle->lineToCurveParams = std::nullopt;
         }
@@ -873,7 +915,7 @@ extern "C" {
 //-----------------------------------------------------------
 
     char
-    GEOSDisjoint_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSDisjoint_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -884,7 +926,7 @@ extern "C" {
     }
 
     char
-    GEOSTouches_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSTouches_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -895,7 +937,7 @@ extern "C" {
     }
 
     char
-    GEOSIntersects_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSIntersects_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -906,7 +948,7 @@ extern "C" {
     }
 
     char
-    GEOSCrosses_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSCrosses_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -917,7 +959,7 @@ extern "C" {
     }
 
     char
-    GEOSWithin_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSWithin_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -928,7 +970,7 @@ extern "C" {
     }
 
     char
-    GEOSContains_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSContains_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -939,7 +981,7 @@ extern "C" {
     }
 
     char
-    GEOSOverlaps_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSOverlaps_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -950,7 +992,7 @@ extern "C" {
     }
 
     char
-    GEOSCovers_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSCovers_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -961,7 +1003,7 @@ extern "C" {
     }
 
     char
-    GEOSCoveredBy_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSCoveredBy_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -972,7 +1014,7 @@ extern "C" {
     }
 
     char
-    GEOSEquals_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSEquals_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -988,7 +1030,7 @@ extern "C" {
 //------------------------------------------------------------------
 
     char
-    GEOSRelatePattern_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, const char* imPattern)
+    GEOSRelatePattern_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, const char* imPattern)
     {
         return execute(extHandle, 2, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -1015,7 +1057,7 @@ extern "C" {
     }
 
     char*
-    GEOSRelate_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSRelate_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, [&]() {
             const auto geom1 = convertToLineIfNeeded(extHandle, g1);
@@ -1033,7 +1075,7 @@ extern "C" {
     }
 
     char*
-    GEOSRelateBoundaryNodeRule_r(GEOSContextHandle_t extHandle, const Geometry* geom1, const Geometry* geom2, int bnr)
+    GEOSRelateBoundaryNodeRule_r(GEOSContextHandle_t extHandle, const GEOSGeometry* geom1, const GEOSGeometry* geom2, int bnr)
     {
         using geos::operation::relate::RelateOp;
         using geos::geom::IntersectionMatrix;
@@ -1086,7 +1128,7 @@ extern "C" {
 
 
     char
-    GEOSisValid_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSisValid_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, 2, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
@@ -1109,7 +1151,7 @@ extern "C" {
     }
 
     char*
-    GEOSisValidReason_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSisValidReason_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g1);
@@ -1140,8 +1182,8 @@ extern "C" {
     }
 
     char
-    GEOSisValidDetail_r(GEOSContextHandle_t extHandle, const Geometry* g,
-                        int flags, char** reason, Geometry** location)
+    GEOSisValidDetail_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g,
+                        int flags, char** reason, GEOSGeometry** location)
     {
         using geos::operation::valid::IsValidOp;
 
@@ -1155,7 +1197,7 @@ extern "C" {
             const TopologyValidationError* err = ivo.getValidationError();
             if(err != nullptr) {
                 if(location) {
-                    *location = g->getFactory()->createPoint(err->getCoordinate()).release();
+                    *location = to_capi(to_cpp(g)->getFactory()->createPoint(err->getCoordinate()).release());
                 }
                 if(reason) {
                     std::string errmsg(err->getMessage());
@@ -1180,40 +1222,40 @@ extern "C" {
 //-----------------------------------------------------------------
 
     char
-    GEOSEqualsExact_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double tolerance)
+    GEOSEqualsExact_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double tolerance)
     {
         return execute(extHandle, 2, [&]() {
-            return g1->equalsExact(g2, tolerance);
+            return to_cpp(g1)->equalsExact(to_cpp(g2), tolerance);
         });
     }
 
     char
-    GEOSEqualsIdentical_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSEqualsIdentical_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, 2, [&]() {
-            return g1->equalsIdentical(g2);
+            return to_cpp(g1)->equalsIdentical(to_cpp(g2));
         });
     }
 
     int
-    GEOSDistance_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSDistance_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return execute(extHandle, 0, [&]() {
-            *dist = g1->distance(g2);
+            *dist = to_cpp(g1)->distance(to_cpp(g2));
             return 1;
         });
     }
 
     char
-    GEOSDistanceWithin_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double dist)
+    GEOSDistanceWithin_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double dist)
     {
         return execute(extHandle, 2, [&]() {
-            return g1->isWithinDistance(g2, dist);
+            return to_cpp(g1)->isWithinDistance(to_cpp(g2), dist);
         });
     }
 
     int
-    GEOSDistanceIndexed_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSDistanceIndexed_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return execute(extHandle, 0, [&]() {
             const auto input1 = convertToLineIfNeeded(extHandle, g1);
@@ -1225,7 +1267,7 @@ extern "C" {
     }
 
     int
-    GEOSHausdorffDistance_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSHausdorffDistance_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return execute(extHandle, 0, [&]() {
             const auto input1 = convertToLineIfNeeded(extHandle, g1);
@@ -1238,7 +1280,7 @@ extern "C" {
 
     int
     GEOSHausdorffDistanceWithPoints_r(GEOSContextHandle_t extHandle,
-        const Geometry* g1, const Geometry* g2,
+        const GEOSGeometry* g1, const GEOSGeometry* g2,
         double* dist, double* p1x, double* p1y,
     	double* p2x, double* p2y)
     {
@@ -1258,7 +1300,7 @@ extern "C" {
     }
 
     int
-    GEOSHausdorffDistanceDensify_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2,
+    GEOSHausdorffDistanceDensify_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2,
                                    double densifyFrac, double* dist)
     {
         return execute(extHandle, 0, [&]() {
@@ -1271,7 +1313,7 @@ extern "C" {
     }
 
     int
-    GEOSHausdorffDistanceDensifyWithPoints_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2,
+    GEOSHausdorffDistanceDensifyWithPoints_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2,
 		                   double densifyFrac, double* dist, double* p1x, double* p1y, double* p2x, double* p2y)
     {
         return execute(extHandle, 0, [&]() {
@@ -1291,7 +1333,7 @@ extern "C" {
     }
 
     int
-    GEOSDirectedHausdorffDistance_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSDirectedHausdorffDistance_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return execute(extHandle, 0, [&]() {
             const auto input1 = convertToLineIfNeeded(extHandle, g1);
@@ -1304,7 +1346,7 @@ extern "C" {
 
     int
     GEOSDirectedHausdorffDistanceWithPoints_r(GEOSContextHandle_t extHandle,
-        const Geometry* g1, const Geometry* g2,
+        const GEOSGeometry* g1, const GEOSGeometry* g2,
         double* dist, double* p1x, double* p1y,
         double* p2x, double* p2y)
     {
@@ -1329,7 +1371,7 @@ extern "C" {
 
     int
     GEOSDirectedHausdorffDistanceWithin_r(GEOSContextHandle_t extHandle,
-        const Geometry* g1, const Geometry* g2, double maxDistance)
+        const GEOSGeometry* g1, const GEOSGeometry* g2, double maxDistance)
     {
         return execute(extHandle, 2, [&]() {
             const auto input1 = convertToLineIfNeeded(extHandle, g1);
@@ -1339,7 +1381,7 @@ extern "C" {
     }
 
     int
-    GEOSSymmetricHausdorffDistance_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSSymmetricHausdorffDistance_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return execute(extHandle, 0, [&]() {
             const auto input1 = convertToLineIfNeeded(extHandle, g1);
@@ -1351,7 +1393,7 @@ extern "C" {
     }
 
     int
-    GEOSFrechetDistance_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSFrechetDistance_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return execute(extHandle, 0, [&]() {
             const auto input1 = convertToLineIfNeeded(extHandle, g1);
@@ -1363,7 +1405,7 @@ extern "C" {
     }
 
     int
-    GEOSFrechetDistanceDensify_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double densifyFrac,
+    GEOSFrechetDistanceDensify_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double densifyFrac,
                                  double* dist)
     {
         return execute(extHandle, 0, [&]() {
@@ -1376,28 +1418,28 @@ extern "C" {
     }
 
     int
-    GEOSArea_r(GEOSContextHandle_t extHandle, const Geometry* g, double* area)
+    GEOSArea_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double* area)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            *area = g->getArea();
+            *area = to_cpp(g)->getArea();
             return 1;
         });
     }
 
     int
-    GEOSLength_r(GEOSContextHandle_t extHandle, const Geometry* g, double* length)
+    GEOSLength_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double* length)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            *length = g->getLength();
+            *length = to_cpp(g)->getLength();
             return 1;
         });
     }
 
-    CoordinateSequence*
-    GEOSNearestPoints_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSCoordSequence*
+    GEOSNearestPoints_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, [&]() -> CoordinateSequence* {
-            if(g1->isEmpty() || g2->isEmpty()) {
+            if(to_cpp(g1)->isEmpty() || to_cpp(g2)->isEmpty()) {
                 return nullptr;
             }
 
@@ -1419,8 +1461,8 @@ extern "C" {
         return new Clusters(finder.cluster(input));
     }
 
-    Clusters*
-    GEOSClusterDBSCAN_r(GEOSContextHandle_t extHandle, const Geometry* g, double eps, unsigned minPoints)
+    GEOSClusterInfo*
+    GEOSClusterDBSCAN_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double eps, unsigned minPoints)
     {
         return execute(extHandle, [&]() {
             geos::operation::cluster::DBSCANClusterFinder finder(eps, minPoints);
@@ -1429,8 +1471,8 @@ extern "C" {
         });
     }
 
-    Clusters*
-    GEOSClusterGeometryIntersects_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSClusterInfo*
+    GEOSClusterGeometryIntersects_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
             geos::operation::cluster::GeometryIntersectsClusterFinder finder;
@@ -1439,26 +1481,26 @@ extern "C" {
         });
     }
 
-    Clusters*
-    GEOSClusterEnvelopeIntersects_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSClusterInfo*
+    GEOSClusterEnvelopeIntersects_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
             geos::operation::cluster::EnvelopeIntersectsClusterFinder finder;
-            return capi_clusters(g, finder);
+            return capi_clusters(to_cpp(g), finder);
         });
     }
 
-    Clusters*
-    GEOSClusterEnvelopeDistance_r(GEOSContextHandle_t extHandle, const Geometry* g, double d)
+    GEOSClusterInfo*
+    GEOSClusterEnvelopeDistance_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double d)
     {
         return execute(extHandle, [&]() {
             geos::operation::cluster::EnvelopeDistanceClusterFinder finder(d);
-            return capi_clusters(g, finder);
+            return capi_clusters(to_cpp(g), finder);
         });
     }
 
-    Clusters*
-    GEOSClusterGeometryDistance_r(GEOSContextHandle_t extHandle, const Geometry* g, double d)
+    GEOSClusterInfo*
+    GEOSClusterGeometryDistance_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double d)
     {
         return execute(extHandle, [&]() {
             geos::operation::cluster::GeometryDistanceClusterFinder finder(d);
@@ -1467,31 +1509,31 @@ extern "C" {
         });
     }
 
-    std::size_t GEOSClusterInfo_getNumClusters_r(GEOSContextHandle_t extHandle, const Clusters* clusters)
+    std::size_t GEOSClusterInfo_getNumClusters_r(GEOSContextHandle_t extHandle, const GEOSClusterInfo* clusters)
     {
         return execute(extHandle, 0, [&]() -> std::size_t {
-            return static_cast<unsigned>(clusters->getNumClusters());
+            return static_cast<unsigned>(to_cpp(clusters)->getNumClusters());
         });
     }
 
-    std::size_t GEOSClusterInfo_getClusterSize_r(GEOSContextHandle_t extHandle, const Clusters* clusters, std::size_t i)
+    std::size_t GEOSClusterInfo_getClusterSize_r(GEOSContextHandle_t extHandle, const GEOSClusterInfo* clusters, std::size_t i)
     {
         return execute(extHandle, 0, [&]() {
-            return static_cast<unsigned>(clusters->getSize(i));
+            return static_cast<unsigned>(to_cpp(clusters)->getSize(i));
         });
     }
 
-    const std::size_t* GEOSClusterInfo_getInputsForClusterN_r(GEOSContextHandle_t extHandle, const Clusters* clusters, std::size_t i)
+    const std::size_t* GEOSClusterInfo_getInputsForClusterN_r(GEOSContextHandle_t extHandle, const GEOSClusterInfo* clusters, std::size_t i)
     {
         return execute(extHandle, [&]() {
-            return &*clusters->begin(i);
+            return &*to_cpp(clusters)->begin(i);
         });
     }
 
-    std::size_t* GEOSClusterInfo_getClustersForInputs_r(GEOSContextHandle_t extHandle, const Clusters* clusters)
+    std::size_t* GEOSClusterInfo_getClustersForInputs_r(GEOSContextHandle_t extHandle, const GEOSClusterInfo* clusters)
     {
         return execute(extHandle, [&]() {
-            auto ids = clusters->getClusterIds(GEOS_CLUSTER_NONE);
+            auto ids = to_cpp(clusters)->getClusterIds(GEOS_CLUSTER_NONE);
             std::size_t* ids_buf = (size_t*) malloc(ids.size() * sizeof(std::size_t));
             if (!ids_buf) return ids_buf;
             std::copy(ids.begin(), ids.end(), ids_buf);
@@ -1499,12 +1541,12 @@ extern "C" {
         });
     }
 
-    void GEOSClusterInfo_destroy_r(GEOSContextHandle_t, Clusters* clusters)
+    void GEOSClusterInfo_destroy_r(GEOSContextHandle_t, GEOSClusterInfo* clusters)
     {
-        delete clusters;
+        delete to_cpp(clusters);
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeomFromWKT_r(GEOSContextHandle_t extHandle, const char* wkt)
     {
         return execute(extHandle, [&]() {
@@ -1519,21 +1561,21 @@ extern "C" {
     }
 
     char*
-    GEOSGeomToWKT_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeomToWKT_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
             // Deprecated, show untrimmed 2D output
             geos::io::WKTWriter writer;
             writer.setTrim(false);
             writer.setOutputDimension(2);
-            char* result = gstrdup(writer.write(g1));
+            char* result = gstrdup(writer.write(to_cpp(g1)));
             return result;
         });
     }
 
     // Remember to free the result!
     unsigned char*
-    GEOSGeomToWKB_buf_r(GEOSContextHandle_t extHandle, const Geometry* g, std::size_t* size)
+    GEOSGeomToWKB_buf_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, std::size_t* size)
     {
         using geos::io::WKBWriter;
 
@@ -1543,7 +1585,7 @@ extern "C" {
             int byteOrder = handle->WKBByteOrder;
             WKBWriter w(handle->WKBOutputDims, byteOrder);
             std::ostringstream os(std::ios_base::binary);
-            w.write(*g, os);
+            w.write(*to_cpp(g), os);
 
 #if __cplusplus >= 202002L
             const std::string_view wkbstring = os.view();
@@ -1560,7 +1602,7 @@ extern "C" {
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeomFromWKB_buf_r(GEOSContextHandle_t extHandle, const unsigned char* wkb, std::size_t size)
     {
         using geos::io::WKBReader;
@@ -1576,7 +1618,7 @@ extern "C" {
     /* Read/write wkb hex values.  Returned geometries are
        owned by the caller.*/
     unsigned char*
-    GEOSGeomToHEX_buf_r(GEOSContextHandle_t extHandle, const Geometry* g, std::size_t* size)
+    GEOSGeomToHEX_buf_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, std::size_t* size)
     {
         using geos::io::WKBWriter;
 
@@ -1586,7 +1628,7 @@ extern "C" {
             int byteOrder = handle->WKBByteOrder;
             WKBWriter w(handle->WKBOutputDims, byteOrder);
             std::ostringstream os(std::ios_base::binary);
-            w.writeHEX(*g, os);
+            w.writeHEX(*to_cpp(g), os);
 #if __cplusplus >= 202002L
             const std::string_view hexstring = os.view();
 #else
@@ -1603,7 +1645,7 @@ extern "C" {
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeomFromHEX_buf_r(GEOSContextHandle_t extHandle, const unsigned char* hex, std::size_t size)
     {
         using geos::io::WKBReader;
@@ -1619,10 +1661,10 @@ extern "C" {
     }
 
     char
-    GEOSisEmpty_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSisEmpty_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, 2, [&]() {
-            return g1->isEmpty();
+            return to_cpp(g1)->isEmpty();
         });
     }
 
@@ -1631,7 +1673,7 @@ extern "C" {
  */
 
     char
-    GEOSisSimple_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSisSimple_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, 2, [&]() {
             return convertToLineIfNeeded(extHandle, g1)->isSimple();
@@ -1639,7 +1681,7 @@ extern "C" {
     }
 
     char
-    GEOSisSimpleDetail_r(GEOSContextHandle_t extHandle, const Geometry* g1, int returnAllPoints, Geometry** result)
+    GEOSisSimpleDetail_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, int returnAllPoints, GEOSGeometry** result)
     {
         return execute(extHandle, 2, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g1);
@@ -1652,12 +1694,14 @@ extern "C" {
                 *result = nullptr;
                 if (!simple) {
                     auto locations = iso.getNonSimpleLocations();
+                    std::unique_ptr<Geometry> locGeom;
                     if (locations.size() == 1 || !returnAllPoints) {
-                        *result = extHandle->geomFactory->createPoint(locations.front()).release();
+                        locGeom = extHandle->geomFactory->createPoint(locations.front());
                     } else {
-                        *result = extHandle->geomFactory->createMultiPoint(locations).release();
+                        locGeom = extHandle->geomFactory->createMultiPoint(locations);
                     }
-                    (*result)->setSRID(inputGeom->getSRID());
+                    locGeom->setSRID(inputGeom->getSRID());
+                    *result = to_capi(locGeom.release());
                 }
             }
 
@@ -1701,7 +1745,7 @@ extern "C" {
 
 
     char
-    GEOSisSimpleWithParams_r(GEOSContextHandle_t extHandle, const Geometry* g1, const GEOSisSimpleParams* params, Geometry** result)
+    GEOSisSimpleWithParams_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSisSimpleParams* params, GEOSGeometry** result)
     {
         using geos::algorithm::BoundaryNodeRule;
         using geos::operation::valid::IsSimpleOp;
@@ -1738,12 +1782,14 @@ extern "C" {
                 *result = nullptr;
                 if (!simple) {
                     auto locations = op->getNonSimpleLocations();
+                    std::unique_ptr<Geometry> locGeom;
                     if (locations.size() == 1 || ! params->findAllLocations ) {
-                        *result = extHandle->geomFactory->createPoint(locations.front()).release();
+                        locGeom = extHandle->geomFactory->createPoint(locations.front());
                     } else {
-                        *result = extHandle->geomFactory->createMultiPoint(locations).release();
+                        locGeom = extHandle->geomFactory->createMultiPoint(locations);
                     }
-                    (*result)->setSRID(inputGeom->getSRID());
+                    locGeom->setSRID(inputGeom->getSRID());
+                    *result = to_capi(locGeom.release());
                 }
             }
 
@@ -1756,7 +1802,7 @@ extern "C" {
  ************************************************************************/
 
     char
-    GEOSisRing_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSisRing_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g);
@@ -1772,10 +1818,10 @@ extern "C" {
 
     //free the result of this
     char*
-    GEOSGeomType_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeomType_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
-            std::string s = g1->getGeometryType();
+            std::string s = to_cpp(g1)->getGeometryType();
 
             char* result = gstrdup(s);
             return result;
@@ -1784,10 +1830,10 @@ extern "C" {
 
     // Return postgis geometry type index
     int
-    GEOSGeomTypeId_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeomTypeId_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, -1, [&]() {
-            return static_cast<int>(g1->getGeometryTypeId());
+            return static_cast<int>(to_cpp(g1)->getGeometryTypeId());
         });
     }
 
@@ -1795,28 +1841,28 @@ extern "C" {
 // GEOS functions that return geometries
 //-------------------------------------------------------------------
 
-    Geometry*
-    GEOSEnvelope_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeometry*
+    GEOSEnvelope_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
-            Geometry* g3 = g1->getEnvelope().release();
-            g3->setSRID(g1->getSRID());
+            Geometry* g3 = to_cpp(g1)->getEnvelope().release();
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3;
         });
     }
 
-    Geometry*
-    GEOSIntersection_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSGeometry*
+    GEOSIntersection_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, [&]() {
-            auto g3 = g1->intersection(g2);
-            g3->setSRID(g1->getSRID());
+            auto g3 = to_cpp(g1)->intersection(to_cpp(g2));
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSIntersectionPrec_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double gridSize)
+    GEOSGeometry*
+    GEOSIntersectionPrec_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double gridSize)
     {
         return execute(extHandle, [&]() {
             std::unique_ptr<PrecisionModel> pm;
@@ -1826,29 +1872,31 @@ extern "C" {
             else {
                 pm.reset(new PrecisionModel());
             }
+            const Geometry* geom1 = to_cpp(g1);
+            const Geometry* geom2 = to_cpp(g2);
             auto g3 = gridSize != 0 ?
-              OverlayNG::overlay(g1, g2, OverlayNG::INTERSECTION, pm.get())
+              OverlayNG::overlay(geom1, geom2, OverlayNG::INTERSECTION, pm.get())
               :
-              OverlayNGRobust::Overlay(g1, g2, OverlayNG::INTERSECTION);
-            g3->setSRID(g1->getSRID());
+              OverlayNGRobust::Overlay(geom1, geom2, OverlayNG::INTERSECTION);
+            g3->setSRID(geom1->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSBuffer_r(GEOSContextHandle_t extHandle, const Geometry* g1, double width, int quadrantsegments)
+    GEOSGeometry*
+    GEOSBuffer_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double width, int quadrantsegments)
     {
         return execute(extHandle, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g1);
 
             auto g3 = inputGeom->buffer(width, quadrantsegments);
-            g3->setSRID(g1->getSRID());
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSBufferWithStyle_r(GEOSContextHandle_t extHandle, const Geometry* g1, double width, int quadsegs, int endCapStyle,
+    GEOSGeometry*
+    GEOSBufferWithStyle_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double width, int quadsegs, int endCapStyle,
                           int joinStyle, double mitreLimit)
     {
         using geos::operation::buffer::BufferParameters;
@@ -1877,13 +1925,13 @@ extern "C" {
             bp.setMitreLimit(mitreLimit);
             BufferOp op(inputGeom, bp);
             std::unique_ptr<Geometry> g3 = op.getResultGeometry(width);
-            g3->setSRID(g1->getSRID());
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSDensify_r(GEOSContextHandle_t extHandle, const Geometry* g, double tolerance)
+    GEOSGeometry*
+    GEOSDensify_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double tolerance)
     {
         using geos::geom::util::Densifier;
 
@@ -1893,13 +1941,13 @@ extern "C" {
             Densifier densifier(inputGeom);
             densifier.setDistanceTolerance(tolerance);
             auto g3 = densifier.getResultGeometry();
-            g3->setSRID(g->getSRID());
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSOffsetCurve_r(GEOSContextHandle_t extHandle, const Geometry* g1, double width, int quadsegs, int joinStyle,
+    GEOSGeometry*
+    GEOSOffsetCurve_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double width, int quadsegs, int joinStyle,
                       double mitreLimit)
     {
         return execute(extHandle, [&]() {
@@ -1919,14 +1967,14 @@ extern "C" {
 
             OffsetCurve oc(*inputGeom, width, bp);
             std::unique_ptr<Geometry> g3 = oc.getCurve();
-            g3->setSRID(g1->getSRID());
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
     /* @deprecated in 3.3.0 */
-    Geometry*
-    GEOSSingleSidedBuffer_r(GEOSContextHandle_t extHandle, const Geometry* g1, double width, int quadsegs, int joinStyle,
+    GEOSGeometry*
+    GEOSSingleSidedBuffer_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double width, int quadsegs, int joinStyle,
                             double mitreLimit, int leftSide)
     {
         return execute(extHandle, [&]() {
@@ -1944,26 +1992,26 @@ extern "C" {
 
             bool isLeftSide = leftSide == 0 ? false : true;
             BufferBuilder bufBuilder(bp);
-            std::unique_ptr<Geometry> g3 = bufBuilder.bufferLineSingleSided(g1, width, isLeftSide);
-            g3->setSRID(g1->getSRID());
+            std::unique_ptr<Geometry> g3 = bufBuilder.bufferLineSingleSided(to_cpp(g1), width, isLeftSide);
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSConvexHull_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeometry*
+    GEOSConvexHull_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g1);
             auto g3 = inputGeom->convexHull();
-            g3->setSRID(g1->getSRID());
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSConcaveHull_r(GEOSContextHandle_t extHandle,
-        const Geometry* g1,
+        const GEOSGeometry* g1,
         double ratio,
         unsigned int allowHoles)
     {
@@ -1974,14 +2022,14 @@ extern "C" {
             hull.setMaximumEdgeLengthRatio(ratio);
             hull.setHolesAllowed(allowHoles);
             std::unique_ptr<Geometry> g3 = hull.getHull();
-            g3->setSRID(g1->getSRID());
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSConcaveHullByLength_r(GEOSContextHandle_t extHandle,
-        const Geometry* g1,
+        const GEOSGeometry* g1,
         double length,
         unsigned int allowHoles)
     {
@@ -1992,25 +2040,25 @@ extern "C" {
             hull.setMaximumEdgeLength(length);
             hull.setHolesAllowed(allowHoles);
             std::unique_ptr<Geometry> g3 = hull.getHull();
-            g3->setSRID(g1->getSRID());
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSPolygonHullSimplify_r(GEOSContextHandle_t extHandle,
-        const Geometry* g1,
+        const GEOSGeometry* g1,
         unsigned int isOuter,
         double vertexNumFraction)
     {
-        return convertCurvesAndExecute(extHandle, g1, [&](const GEOSGeometry* inputGeom) {
+        return convertCurvesAndExecute(extHandle, g1, [&](const Geometry* inputGeom) {
             return PolygonHullSimplifier::hull(inputGeom, isOuter, vertexNumFraction);
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSPolygonHullSimplifyMode_r(GEOSContextHandle_t extHandle,
-        const Geometry* g1,
+        const GEOSGeometry* g1,
         unsigned int isOuter,
         unsigned int parameterMode,
         double parameter)
@@ -2028,9 +2076,9 @@ extern "C" {
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSConcaveHullOfPolygons_r(GEOSContextHandle_t extHandle,
-        const Geometry* g1,
+        const GEOSGeometry* g1,
         double lengthRatio,
         unsigned int isTight,
         unsigned int isHolesAllowed)
@@ -2043,13 +2091,13 @@ extern "C" {
                     inputGeom, lengthRatio,
                     isTight > 0,
                     isHolesAllowed > 0);
-            g3->setSRID(g1->getSRID());
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSMinimumRotatedRectangle_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSMinimumRotatedRectangle_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         using geos::algorithm::MinimumAreaRectangle;
 
@@ -2057,26 +2105,26 @@ extern "C" {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g);
 
             auto g3 = MinimumAreaRectangle::getMinimumRectangle(inputGeom);
-            g3->setSRID(g->getSRID());
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSMaximumInscribedCircle_r(GEOSContextHandle_t extHandle, const Geometry* g, double tolerance)
+    GEOSGeometry*
+    GEOSMaximumInscribedCircle_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double tolerance)
     {
         return execute(extHandle, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g);
 
             geos::algorithm::construct::MaximumInscribedCircle mic(inputGeom, tolerance);
             auto g3 = mic.getRadiusLine();
-            g3->setSRID(g->getSRID());
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSLargestEmptyCircle_r(GEOSContextHandle_t extHandle, const Geometry* g, const GEOSGeometry* boundary, double tolerance)
+    GEOSGeometry*
+    GEOSLargestEmptyCircle_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, const GEOSGeometry* boundary, double tolerance)
     {
         return execute(extHandle, [&]() {
             const auto obstacles = convertToLineIfNeeded(extHandle, g);
@@ -2084,38 +2132,38 @@ extern "C" {
 
             geos::algorithm::construct::LargestEmptyCircle lec(obstacles, bounds, tolerance);
             auto g3 = lec.getRadiusLine();
-            g3->setSRID(g->getSRID());
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSMinimumWidth_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSMinimumWidth_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g);
 
             geos::algorithm::MinimumDiameter m(inputGeom);
             auto g3 = m.getDiameter();
-            g3->setSRID(g->getSRID());
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSMinimumClearanceLine_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSMinimumClearanceLine_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g);
             geos::precision::MinimumClearance mc(inputGeom);
             auto g3 = mc.getLine();
-            g3->setSRID(g->getSRID());
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
     int
-    GEOSMinimumClearance_r(GEOSContextHandle_t extHandle, const Geometry* g, double* d)
+    GEOSMinimumClearance_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double* d)
     {
         return execute(extHandle, 2, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g);
@@ -2127,18 +2175,18 @@ extern "C" {
     }
 
 
-    Geometry*
-    GEOSDifference_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSGeometry*
+    GEOSDifference_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, [&]() {
-            auto g3 = g1->difference(g2);
-            g3->setSRID(g1->getSRID());
+            auto g3 = to_cpp(g1)->difference(to_cpp(g2));
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSDifferencePrec_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double gridSize)
+    GEOSGeometry*
+    GEOSDifferencePrec_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double gridSize)
     {
         return execute(extHandle, [&]() {
 
@@ -2149,68 +2197,39 @@ extern "C" {
             else {
                 pm.reset(new PrecisionModel());
             }
+            const Geometry* geom1 = to_cpp(g1);
+            const Geometry* geom2 = to_cpp(g2);
             auto g3 = gridSize != 0 ?
-                OverlayNG::overlay(g1, g2, OverlayNG::DIFFERENCE, pm.get())
+                OverlayNG::overlay(geom1, geom2, OverlayNG::DIFFERENCE, pm.get())
                 :
-                OverlayNGRobust::Overlay(g1, g2, OverlayNG::DIFFERENCE);
-            g3->setSRID(g1->getSRID());
+                OverlayNGRobust::Overlay(geom1, geom2, OverlayNG::DIFFERENCE);
+            g3->setSRID(geom1->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSBoundary_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeometry*
+    GEOSBoundary_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
-            auto g3 = g1->getBoundary();
-            g3->setSRID(g1->getSRID());
+            auto g3 = to_cpp(g1)->getBoundary();
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSSymDifference_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
+    GEOSGeometry*
+    GEOSSymDifference_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return execute(extHandle, [&]() {
-            auto g3 = g1->symDifference(g2);
-            g3->setSRID(g1->getSRID());
+            auto g3 = to_cpp(g1)->symDifference(to_cpp(g2));
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSSymDifferencePrec_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double gridSize)
-    {
-        return execute(extHandle, [&]() {
-
-            std::unique_ptr<PrecisionModel> pm;
-            if(gridSize != 0) {
-                pm.reset(new PrecisionModel(1.0 / gridSize));
-            }
-            else {
-                pm.reset(new PrecisionModel());
-            }
-            auto g3 = gridSize != 0 ?
-              OverlayNG::overlay(g1, g2, OverlayNG::SYMDIFFERENCE, pm.get())
-              :
-              OverlayNGRobust::Overlay(g1, g2, OverlayNG::SYMDIFFERENCE);
-            g3->setSRID(g1->getSRID());
-            return g3.release();
-        });
-    }
-
-    Geometry*
-    GEOSUnion_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2)
-    {
-        return execute(extHandle, [&]() {
-            auto g3 = g1->Union(g2);
-            g3->setSRID(g1->getSRID());
-            return g3.release();
-        });
-    }
-
-    Geometry*
-    GEOSUnionPrec_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* g2, double gridSize)
+    GEOSGeometry*
+    GEOSSymDifferencePrec_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double gridSize)
     {
         return execute(extHandle, [&]() {
 
@@ -2221,43 +2240,78 @@ extern "C" {
             else {
                 pm.reset(new PrecisionModel());
             }
+            const Geometry* geom1 = to_cpp(g1);
+            const Geometry* geom2 = to_cpp(g2);
             auto g3 = gridSize != 0 ?
-              OverlayNG::overlay(g1, g2, OverlayNG::UNION, pm.get())
+              OverlayNG::overlay(geom1, geom2, OverlayNG::SYMDIFFERENCE, pm.get())
               :
-              OverlayNGRobust::Overlay(g1, g2, OverlayNG::UNION);
-            g3->setSRID(g1->getSRID());
+              OverlayNGRobust::Overlay(geom1, geom2, OverlayNG::SYMDIFFERENCE);
+            g3->setSRID(geom1->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSCoverageUnion_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSUnion_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2)
+    {
+        return execute(extHandle, [&]() {
+            auto g3 = to_cpp(g1)->Union(to_cpp(g2));
+            g3->setSRID(to_cpp(g1)->getSRID());
+            return g3.release();
+        });
+    }
+
+    GEOSGeometry*
+    GEOSUnionPrec_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* g2, double gridSize)
+    {
+        return execute(extHandle, [&]() {
+
+            std::unique_ptr<PrecisionModel> pm;
+            if(gridSize != 0) {
+                pm.reset(new PrecisionModel(1.0 / gridSize));
+            }
+            else {
+                pm.reset(new PrecisionModel());
+            }
+            const Geometry* geom1 = to_cpp(g1);
+            const Geometry* geom2 = to_cpp(g2);
+            auto g3 = gridSize != 0 ?
+              OverlayNG::overlay(geom1, geom2, OverlayNG::UNION, pm.get())
+              :
+              OverlayNGRobust::Overlay(geom1, geom2, OverlayNG::UNION);
+            g3->setSRID(geom1->getSRID());
+            return g3.release();
+        });
+    }
+
+    GEOSGeometry*
+    GEOSCoverageUnion_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return convertCurvesAndExecute(extHandle, g, [&](const Geometry* inputGeom) {
             return geos::coverage::CoverageUnion::Union(inputGeom);
         });
     }
 
-    Geometry*
-    GEOSDisjointSubsetUnion_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSDisjointSubsetUnion_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return convertCurvesAndExecute(extHandle, g, [&](const Geometry* inputGeom) {
             return geos::operation::geounion::DisjointSubsetUnion::Union(inputGeom);
         });
     }
 
-    Geometry*
-    GEOSUnaryUnion_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSUnaryUnion_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute<Interruptible, ReportsProgress>(extHandle, [&]() {
-            auto g3 = geos::operation::geounion::UnaryUnionOp::Union(*g, &extHandle->progressFunction);
-            g3->setSRID(g->getSRID());
+            auto g3 = geos::operation::geounion::UnaryUnionOp::Union(*to_cpp(g), &extHandle->progressFunction);
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSUnaryUnionPrec_r(GEOSContextHandle_t extHandle, const Geometry* g1, double gridSize)
+    GEOSGeometry*
+    GEOSUnaryUnionPrec_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double gridSize)
     {
         return execute<Interruptible, DefaultProgress>(extHandle, [&]() {
 
@@ -2268,43 +2322,44 @@ extern "C" {
             else {
                 pm.reset(new PrecisionModel());
             }
+            const Geometry* geom1 = to_cpp(g1);
             auto g3 = gridSize != 0 ?
-              UnaryUnionNG::Union(g1, *pm)
+              UnaryUnionNG::Union(geom1, *pm)
               :
-              OverlayNGRobust::Union(g1);
-            g3->setSRID(g1->getSRID());
+              OverlayNGRobust::Union(geom1);
+            g3->setSRID(geom1->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSNode_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSNode_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
-            auto g3 = geos::noding::GeometryNoder::node(*g);
-            g3->setSRID(g->getSRID());
+            auto g3 = geos::noding::GeometryNoder::node(*to_cpp(g));
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSSplit_r(GEOSContextHandle_t extHandle, const Geometry* g, const Geometry* edge)
+    GEOSGeometry*
+    GEOSSplit_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, const GEOSGeometry* edge)
     {
         return execute(extHandle, [&]() {
-            auto g3 = geos::operation::split::GeometrySplitter::split(*g, *edge);
-            g3->setSRID(g->getSRID());
+            auto g3 = geos::operation::split::GeometrySplitter::split(*to_cpp(g), *to_cpp(edge));
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSUnionCascaded_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeometry*
+    GEOSUnionCascaded_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
             // CascadedUnion is the same as UnaryUnion, except that
             // CascadedUnion only works on MultiPolygon, so we just delegate
             // now and retain a check on MultiPolygon type.
-            const MultiPolygon *p = dynamic_cast<const MultiPolygon *>(g1);
+            const MultiPolygon *p = dynamic_cast<const MultiPolygon *>(to_cpp(g1));
             if (!p) {
                 throw IllegalArgumentException("Invalid argument (must be a MultiPolygon)");
             }
@@ -2312,31 +2367,31 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSPointOnSurface_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeometry*
+    GEOSPointOnSurface_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
             auto ret = convertToLineIfNeeded(extHandle, g1)->getInteriorPoint();
-            ret->setSRID(g1->getSRID());
+            ret->setSRID(to_cpp(g1)->getSRID());
             return ret.release();
         });
     }
 
-    Geometry*
-    GEOSClipByRect_r(GEOSContextHandle_t extHandle, const Geometry* g, double xmin, double ymin, double xmax, double ymax)
+    GEOSGeometry*
+    GEOSClipByRect_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double xmin, double ymin, double xmax, double ymax)
     {
         return convertCurvesAndExecute(extHandle, g, [&](const Geometry* inputGeom) {
             using geos::operation::intersection::Rectangle;
             using geos::operation::intersection::RectangleIntersection;
             Rectangle rect(xmin, ymin, xmax, ymax);
             std::unique_ptr<Geometry> g3 = RectangleIntersection::clip(*inputGeom, rect);
-            g3->setSRID(g->getSRID());
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3;
         });
     }
 
-    Geometry*
-    GEOSSubdivideByGrid_r(GEOSContextHandle_t extHandle, const Geometry* g, double xmin, double ymin,
+    GEOSGeometry*
+    GEOSSubdivideByGrid_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double xmin, double ymin,
                           double xmax, double ymax, unsigned nx, unsigned ny, int include_exterior)
     {
         return convertCurvesAndExecute(extHandle, g, [&](const Geometry* inputGeom) {
@@ -2350,7 +2405,7 @@ extern "C" {
     }
 
     int
-    GEOSGridIntersectionFractions_r(GEOSContextHandle_t extHandle, const Geometry* g, double xmin, double ymin,
+    GEOSGridIntersectionFractions_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double xmin, double ymin,
                                     double xmax, double ymax, unsigned nx, unsigned ny, float* buf)
     {
 #ifdef __GNUC__
@@ -2379,7 +2434,7 @@ extern "C" {
 #endif
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_transformXY_r(GEOSContextHandle_t handle, const GEOSGeometry* g, GEOSTransformXYCallback callback, void* userdata) {
 
         struct TransformFilter final: public geos::geom::CoordinateFilter {
@@ -2400,7 +2455,7 @@ extern "C" {
 
         return execute(handle, [&]() {
             TransformFilter filter(callback, userdata);
-            auto ret = g->clone();
+            auto ret = to_cpp(g)->clone();
             ret->apply_rw(&filter);
             ret->geometryChanged();
             return ret.release();
@@ -2408,7 +2463,7 @@ extern "C" {
     }
 
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_transformXYZ_r(GEOSContextHandle_t handle, const GEOSGeometry* g, GEOSTransformXYZCallback callback, void* userdata) {
 
         struct TransformFilter final: public geos::geom::CoordinateFilter {
@@ -2429,7 +2484,7 @@ extern "C" {
 
         return execute(handle, [&]() {
             TransformFilter filter(callback, userdata);
-            auto ret = g->clone();
+            auto ret = to_cpp(g)->clone();
             ret->apply_rw(&filter);
             ret->geometryChanged();
             return ret.release();
@@ -2442,38 +2497,38 @@ extern "C" {
 //------------------------------------------------------------------
 
     void
-    GEOSGeom_destroy_r(GEOSContextHandle_t extHandle, Geometry* a)
+    GEOSGeom_destroy_r(GEOSContextHandle_t extHandle, GEOSGeometry* a)
     {
         execute(extHandle, [&]() {
             // FIXME: mloskot: Does this try-catch around delete means that
             // destructors in GEOS may throw? If it does, this is a serious
             // violation of "never throw an exception from a destructor" principle
-            delete a;
+            delete to_cpp(a);
         });
     }
 
     void
-    GEOSGeom_setUserData_r(GEOSContextHandle_t extHandle, Geometry* g, void* userData)
+    GEOSGeom_setUserData_r(GEOSContextHandle_t extHandle, GEOSGeometry* g, void* userData)
     {
         execute(extHandle, [&]() {
-            g->setUserData(userData);
+            to_cpp(g)->setUserData(userData);
         });
     }
 
     void
-    GEOSSetSRID_r(GEOSContextHandle_t extHandle, Geometry* g, int srid)
+    GEOSSetSRID_r(GEOSContextHandle_t extHandle, GEOSGeometry* g, int srid)
     {
         execute(extHandle, [&]() {
-            g->setSRID(srid);
+            to_cpp(g)->setSRID(srid);
         });
     }
 
 
     int
-    GEOSGetNumCoordinates_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGetNumCoordinates_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, -1, [&]() {
-            return static_cast<int>(g->getNumPoints());
+            return static_cast<int>(to_cpp(g)->getNumPoints());
         });
     }
 
@@ -2482,16 +2537,16 @@ extern "C" {
      * Converts Geometry to normal form (or canonical form).
      */
     int
-    GEOSNormalize_r(GEOSContextHandle_t extHandle, Geometry* g)
+    GEOSNormalize_r(GEOSContextHandle_t extHandle, GEOSGeometry* g)
     {
         return execute(extHandle, -1, [&]() {
-            g->normalize();
+            to_cpp(g)->normalize();
             return 0; // SUCCESS
         });
     }
 
     int
-    GEOSOrientPolygons_r(GEOSContextHandle_t extHandle, Geometry* g, int exteriorCW)
+    GEOSOrientPolygons_r(GEOSContextHandle_t extHandle, GEOSGeometry* g, int exteriorCW)
     {
         return execute(extHandle, -1, [&]() {
             class OrientPolygons : public geos::geom::GeometryComponentFilter {
@@ -2512,17 +2567,17 @@ extern "C" {
             };
 
             OrientPolygons op(exteriorCW);
-            g->apply_rw(&op);
+            to_cpp(g)->apply_rw(&op);
 
             return 0;
         });
     }
 
     int
-    GEOSGetNumInteriorRings_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGetNumInteriorRings_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, -1, [&]() {
-            const Surface* p = dynamic_cast<const Surface*>(g1);
+            const Surface* p = dynamic_cast<const Surface*>(to_cpp(g1));
             if(!p) {
                 throw IllegalArgumentException("Argument is not a Surface");
             }
@@ -2533,10 +2588,10 @@ extern "C" {
 
     // returns -1 on error and 1 for non-multi geometries
     int
-    GEOSGetNumGeometries_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGetNumGeometries_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, -1, [&]() {
-            return static_cast<int>(g1->getNumGeometries());
+            return static_cast<int>(to_cpp(g1)->getNumGeometries());
         });
     }
 
@@ -2545,22 +2600,22 @@ extern "C" {
      * Call only on GEOMETRYCOLLECTION or MULTI*.
      * Return a pointer to the internal Geometry.
      */
-    const Geometry*
-    GEOSGetGeometryN_r(GEOSContextHandle_t extHandle, const Geometry* g1, int n)
+    const GEOSGeometry*
+    GEOSGetGeometryN_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, int n)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, [&]() {
             if(n < 0) {
                 throw IllegalArgumentException("Index must be non-negative.");
             }
-            return g1->getGeometryN(static_cast<size_t>(n));
+            return to_cpp(g1)->getGeometryN(static_cast<size_t>(n));
         });
     }
 
     int
-    GEOSGetNumCurves_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGetNumCurves_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, -1, [&]() {
-            const Curve* curve = dynamic_cast<const Curve*>(g1);
+            const Curve* curve = dynamic_cast<const Curve*>(to_cpp(g1));
             if (curve) {
                 return static_cast<int>(curve->getNumCurves());
             }
@@ -2570,14 +2625,14 @@ extern "C" {
     }
 
     const GEOSGeometry*
-    GEOSGetCurveN_r(GEOSContextHandle_t extHandle, const Geometry* g, int n)
+    GEOSGetCurveN_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, int n)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, [&]() -> const Geometry* {
             if(n < 0) {
                 throw IllegalArgumentException("Index must be non-negative.");
             }
 
-            const Curve* curve = dynamic_cast<const Curve*>(g);
+            const Curve* curve = dynamic_cast<const Curve*>(to_cpp(g));
             if (curve) {
                 return curve->getCurveN(static_cast<std::size_t>(n));
             }
@@ -2590,11 +2645,11 @@ extern "C" {
      * Call only on LineString, CircularString, or CompoundCurve
      * Returns NULL on exception
      */
-    Geometry*
-    GEOSGeomGetPointN_r(GEOSContextHandle_t extHandle, const Geometry* g1, int n)
+    GEOSGeometry*
+    GEOSGeomGetPointN_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, int n)
     {
         return execute(extHandle, [&]() {
-            const Curve* ls = dynamic_cast<const Curve*>(g1);
+            const Curve* ls = dynamic_cast<const Curve*>(to_cpp(g1));
             if(!ls) {
                 throw IllegalArgumentException("Argument is not a Curve (LineString, CircularString, or CompoundCurve)");
             }
@@ -2609,11 +2664,11 @@ extern "C" {
      * Call only on LineString, CircularString, or CompoundCurve
      * Returns NULL on exception
      */
-    Geometry*
-    GEOSGeomGetStartPoint_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeometry*
+    GEOSGeomGetStartPoint_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
-            const Curve* ls = dynamic_cast<const Curve*>(g1);
+            const Curve* ls = dynamic_cast<const Curve*>(to_cpp(g1));
             if(!ls) {
                 throw IllegalArgumentException("Argument is not a Curve (LineString, CircularString, or CompoundCurve)");
             }
@@ -2626,11 +2681,11 @@ extern "C" {
      * Call only on LineString, CircularString, or CompoundCurve
      * Returns NULL on exception
      */
-    Geometry*
-    GEOSGeomGetEndPoint_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeometry*
+    GEOSGeomGetEndPoint_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, [&]() {
-            const Curve* ls = dynamic_cast<const Curve*>(g1);
+            const Curve* ls = dynamic_cast<const Curve*>(to_cpp(g1));
             if(!ls) {
                 throw IllegalArgumentException("Argument is not a Curve (LineString, CircularString, or CompoundCurve)");
             }
@@ -2643,20 +2698,21 @@ extern "C" {
      * return 2 on exception, 1 on true, 0 on false
      */
     char
-    GEOSisClosed_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSisClosed_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, 2, [&]() {
-            const Curve* ls = dynamic_cast<const Curve*>(g1);
+            const Geometry* geom = to_cpp(g1);
+            const Curve* ls = dynamic_cast<const Curve*>(geom);
             if(ls) {
                 return ls->isClosed();
             }
 
-            const MultiLineString* mls = dynamic_cast<const MultiLineString*>(g1);
+            const MultiLineString* mls = dynamic_cast<const MultiLineString*>(geom);
             if(mls) {
                 return mls->isClosed();
             }
 
-            const MultiCurve* mc = dynamic_cast<const MultiCurve*>(g1);
+            const MultiCurve* mc = dynamic_cast<const MultiCurve*>(geom);
             if(mc) {
                 return mc->isClosed();
             }
@@ -2670,10 +2726,10 @@ extern "C" {
      * Returns NULL on exception
      */
     int
-    GEOSGeomGetLength_r(GEOSContextHandle_t extHandle, const Geometry* g1, double* length)
+    GEOSGeomGetLength_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double* length)
     {
         return execute(extHandle, 0, [&]() {
-            const Curve* ls = dynamic_cast<const Curve*>(g1);
+            const Curve* ls = dynamic_cast<const Curve*>(to_cpp(g1));
             if(!ls) {
                 throw IllegalArgumentException("Argument is not a Curve (LineString, CircularString, or CompoundCurve)");
             }
@@ -2687,10 +2743,10 @@ extern "C" {
      * Returns NULL on exception
      */
     int
-    GEOSGeomGetNumPoints_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeomGetNumPoints_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute(extHandle, -1, [&]() {
-            const Curve* ls = dynamic_cast<const Curve*>(g1);
+            const Curve* ls = dynamic_cast<const Curve*>(to_cpp(g1));
             if(!ls) {
                 throw IllegalArgumentException("Argument is not a Curve (LineString, CircularString, or CompoundCurve)");
             }
@@ -2703,10 +2759,10 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetX_r(GEOSContextHandle_t extHandle, const Geometry* g1, double* x)
+    GEOSGeomGetX_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double* x)
     {
         return execute(extHandle, 0, [&]() {
-            const Point* po = dynamic_cast<const Point*>(g1);
+            const Point* po = dynamic_cast<const Point*>(to_cpp(g1));
             if(!po) {
                 throw IllegalArgumentException("Argument is not a Point");
             }
@@ -2720,10 +2776,10 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetY_r(GEOSContextHandle_t extHandle, const Geometry* g1, double* y)
+    GEOSGeomGetY_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double* y)
     {
         return execute(extHandle, 0, [&]() {
-            const Point* po = dynamic_cast<const Point*>(g1);
+            const Point* po = dynamic_cast<const Point*>(to_cpp(g1));
             if(!po) {
                 throw IllegalArgumentException("Argument is not a Point");
             }
@@ -2737,10 +2793,10 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetZ_r(GEOSContextHandle_t extHandle, const Geometry* g1, double* z)
+    GEOSGeomGetZ_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double* z)
     {
         return execute(extHandle, 0, [&]() {
-            const Point* po = dynamic_cast<const Point*>(g1);
+            const Point* po = dynamic_cast<const Point*>(to_cpp(g1));
             if(!po) {
                 throw IllegalArgumentException("Argument is not a Point");
             }
@@ -2754,10 +2810,10 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetM_r(GEOSContextHandle_t extHandle, const Geometry* g1, double* m)
+    GEOSGeomGetM_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double* m)
     {
         return execute(extHandle, 0, [&]() {
-            const Point* po = dynamic_cast<const Point*>(g1);
+            const Point* po = dynamic_cast<const Point*>(to_cpp(g1));
             if(!po) {
                 throw IllegalArgumentException("Argument is not a Point");
             }
@@ -2770,11 +2826,11 @@ extern "C" {
      * Call only on polygon
      * Return a pointer to the internal Geometry.
      */
-    const Geometry*
-    GEOSGetExteriorRing_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    const GEOSGeometry*
+    GEOSGetExteriorRing_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, [&]() {
-            const Surface* p = dynamic_cast<const Surface*>(g1);
+            const Surface* p = dynamic_cast<const Surface*>(to_cpp(g1));
             if(!p) {
                 throw IllegalArgumentException("Invalid argument (must be a Surface)");
             }
@@ -2786,11 +2842,11 @@ extern "C" {
      * Call only on polygon
      * Return a pointer to internal storage, do not destroy it.
      */
-    const Geometry*
-    GEOSGetInteriorRingN_r(GEOSContextHandle_t extHandle, const Geometry* g1, int n)
+    const GEOSGeometry*
+    GEOSGetInteriorRingN_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, int n)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, [&]() {
-            const Surface* p = dynamic_cast<const Surface*>(g1);
+            const Surface* p = dynamic_cast<const Surface*>(to_cpp(g1));
             if(!p) {
                 throw IllegalArgumentException("Invalid argument (must be a Surface)");
             }
@@ -2801,14 +2857,14 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGetCentroid_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSGetCentroid_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() -> Geometry* {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g);
 
             auto ret = inputGeom->getCentroid();
-            ret->setSRID(g->getSRID());
+            ret->setSRID(to_cpp(g)->getSRID());
             return ret.release();
         });
     }
@@ -2821,16 +2877,16 @@ extern "C" {
         using geos::shape::fractal::HilbertEncoder;
 
         return execute(extHandle, 0, [&]() {
-            Envelope e = *extent->getEnvelopeInternal();
+            Envelope e = *to_cpp(extent)->getEnvelopeInternal();
             HilbertEncoder encoder(level, e);
-            *code = encoder.encode(geom->getEnvelopeInternal());
+            *code = encoder.encode(to_cpp(geom)->getEnvelopeInternal());
             return 1;
         });
     }
 
-    Geometry*
-    GEOSMinimumBoundingCircle_r(GEOSContextHandle_t extHandle, const Geometry* g,
-        double* radius, Geometry** center)
+    GEOSGeometry*
+    GEOSMinimumBoundingCircle_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g,
+        double* radius, GEOSGeometry** center)
     {
         return execute(extHandle, [&]() -> Geometry* {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
@@ -2839,14 +2895,14 @@ extern "C" {
             geos::algorithm::MinimumBoundingCircle mc(inputGeom);
             std::unique_ptr<Geometry> ret = mc.getCircle();
             const GeometryFactory* gf = handle->geomFactory;
-            if (center) *center = gf->createPoint(mc.getCentre()).release();
+            if (center) *center = to_capi(gf->createPoint(mc.getCentre()).release());
             if (radius) *radius = mc.getRadius();
-            ret->setSRID(g->getSRID());
+            ret->setSRID(to_cpp(g)->getSRID());
             return ret.release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyCollection_r(GEOSContextHandle_t extHandle, int type)
     {
         return execute(extHandle, [&]() {
@@ -2881,8 +2937,8 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_createCollection_r(GEOSContextHandle_t extHandle, int type, Geometry** geoms, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSGeom_createCollection_r(GEOSContextHandle_t extHandle, int type, GEOSGeometry** geoms, unsigned int ngeoms)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
@@ -2891,7 +2947,7 @@ extern "C" {
 
             std::vector<std::unique_ptr<Geometry>> vgeoms(ngeoms);
             for (std::size_t i = 0; i < ngeoms; i++) {
-                vgeoms[i].reset(geoms[i]);
+                vgeoms[i].reset(to_cpp(geoms[i]));
             }
 
             std::unique_ptr<Geometry> g;
@@ -2922,8 +2978,8 @@ extern "C" {
         });
     }
 
-    Geometry**
-    GEOSGeom_releaseCollection_r(GEOSContextHandle_t extHandle, Geometry* collection, unsigned int * ngeoms)
+    GEOSGeometry**
+    GEOSGeom_releaseCollection_r(GEOSContextHandle_t extHandle, GEOSGeometry* collection, unsigned int * ngeoms)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
@@ -2932,7 +2988,7 @@ extern "C" {
                 handle->ERROR_MESSAGE("Parameter ngeoms of GEOSGeom_releaseCollection_r must not be null");
             }
 
-            GeometryCollection *col = dynamic_cast<GeometryCollection*>(collection);
+            GeometryCollection *col = dynamic_cast<GeometryCollection*>(to_cpp(collection));
             if (!col) {
                 handle->ERROR_MESSAGE("Parameter collection of GEOSGeom_releaseCollection_r must be a collection");
             } else {
@@ -2941,22 +2997,22 @@ extern "C" {
 
             // Early exit on empty/null input
             if (!col || *ngeoms == 0) {
-                return static_cast<Geometry**>(nullptr);
+                return static_cast<GEOSGeometry**>(nullptr);
             }
 
             std::vector<std::unique_ptr<Geometry>> subgeoms = col->releaseGeometries();
 
-            Geometry** subgeomArray = static_cast<Geometry**>(malloc(sizeof(Geometry*) * subgeoms.size()));
+            GEOSGeometry** subgeomArray = static_cast<GEOSGeometry**>(malloc(sizeof(GEOSGeometry*) * subgeoms.size()));
             for (std::size_t i = 0; i < subgeoms.size(); i++) {
-                subgeomArray[i] = subgeoms[i].release();
+                subgeomArray[i] = to_capi(subgeoms[i].release());
             }
 
             return subgeomArray;
         });
     }
 
-    Geometry*
-    GEOSPolygonize_r(GEOSContextHandle_t extHandle, const Geometry* const* g, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSPolygonize_r(GEOSContextHandle_t extHandle, const GEOSGeometry* const* g, unsigned int ngeoms)
     {
         using geos::operation::polygonize::Polygonizer;
 
@@ -2967,9 +3023,10 @@ extern "C" {
             Polygonizer plgnzr;
             int srid = 0;
             for(std::size_t i = 0; i < ngeoms; ++i) {
-                plgnzr.add(g[i]);
+                const Geometry* geom = to_cpp(g[i]);
+                plgnzr.add(geom);
                 if (!srid) {
-                    srid = g[i]->getSRID();
+                    srid = geom->getSRID();
                 }
             }
 
@@ -2981,8 +3038,8 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSPolygonize_valid_r(GEOSContextHandle_t extHandle, const Geometry* const* g, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSPolygonize_valid_r(GEOSContextHandle_t extHandle, const GEOSGeometry* const* g, unsigned int ngeoms)
     {
         using geos::operation::polygonize::Polygonizer;
 
@@ -2994,9 +3051,10 @@ extern "C" {
             Polygonizer plgnzr(true);
             int srid = 0;
             for(std::size_t i = 0; i < ngeoms; ++i) {
-                plgnzr.add(g[i]);
+                const Geometry* geom = to_cpp(g[i]);
+                plgnzr.add(geom);
                 if (!srid) {
-                    srid = g[i]->getSRID();
+                    srid = geom->getSRID();
                 }
             }
 
@@ -3026,15 +3084,15 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSBuildArea_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSBuildArea_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         using geos::operation::polygonize::BuildArea;
 
         return execute(extHandle, [&]() {
             BuildArea builder;
-            auto out = builder.build(g);
-            out->setSRID(g->getSRID());
+            auto out = builder.build(to_cpp(g));
+            out->setSRID(to_cpp(g)->getSRID());
             return out.release();
         });
     }
@@ -3043,8 +3101,8 @@ extern "C" {
  * Make Valid
  */
 
-    Geometry*
-    GEOSMakeValid_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSMakeValid_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         GEOSMakeValidParams params;
         params.method = GEOS_MAKE_VALID_LINEWORK;
@@ -3090,10 +3148,10 @@ extern "C" {
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSMakeValidWithParams_r(
         GEOSContextHandle_t extHandle,
-        const Geometry* input,
+        const GEOSGeometry* input,
         const GEOSMakeValidParams* params)
     {
         using geos::geom::util::GeometryFixer;
@@ -3114,23 +3172,23 @@ extern "C" {
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSRemoveRepeatedPoints_r(
         GEOSContextHandle_t extHandle,
-        const Geometry* g,
+        const GEOSGeometry* g,
         double tolerance)
     {
         using geos::operation::valid::RepeatedPointRemover;
 
         return execute(extHandle, [&]() {
-            auto out = RepeatedPointRemover::removeRepeatedPoints(g, tolerance);
-            out->setSRID(g->getSRID());
+            auto out = RepeatedPointRemover::removeRepeatedPoints(to_cpp(g), tolerance);
+            out->setSRID(to_cpp(g)->getSRID());
             return out.release();
         });
     }
 
-    Geometry*
-    GEOSPolygonizer_getCutEdges_r(GEOSContextHandle_t extHandle, const Geometry* const* g, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSPolygonizer_getCutEdges_r(GEOSContextHandle_t extHandle, const GEOSGeometry* const* g, unsigned int ngeoms)
     {
         using geos::operation::polygonize::Polygonizer;
 
@@ -3142,9 +3200,10 @@ extern "C" {
             Polygonizer plgnzr;
             int srid = 0;
             for(std::size_t i = 0; i < ngeoms; ++i) {
-                plgnzr.add(g[i]);
+                const Geometry* geom = to_cpp(g[i]);
+                plgnzr.add(geom);
                 if (srid == 0) {
-                    srid = g[i]->getSRID();
+                    srid = geom->getSRID();
                 }
             }
 
@@ -3169,21 +3228,22 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSPolygonize_full_r(GEOSContextHandle_t extHandle, const Geometry* g,
-                          Geometry** cuts, Geometry** dangles, Geometry** invalid)
+    GEOSGeometry*
+    GEOSPolygonize_full_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g,
+                          GEOSGeometry** cuts, GEOSGeometry** dangles, GEOSGeometry** invalid)
     {
         using geos::operation::polygonize::Polygonizer;
 
         return execute(extHandle, [&]() {
             // Polygonize
             Polygonizer plgnzr;
-            const int srid = g->getSRID();
-            for(std::size_t i = 0; i < g->getNumGeometries(); ++i) {
-                plgnzr.add(g->getGeometryN(i));
+            const Geometry* geom = to_cpp(g);
+            const int srid = geom->getSRID();
+            for(std::size_t i = 0; i < geom->getNumGeometries(); ++i) {
+                plgnzr.add(geom->getGeometryN(i));
             }
 
-            const GeometryFactory* gf = g->getFactory();
+            const GeometryFactory* gf = geom->getFactory();
 
             if(cuts) {
                 const std::vector<const SimpleCurve*>& lines = plgnzr.getCutEdges();
@@ -3192,8 +3252,9 @@ extern "C" {
                     linevec[i] = lines[i]->clone();
                 }
 
-                *cuts = gf->createGeometryCollection(std::move(linevec)).release();
-                (*cuts)->setSRID(srid);
+                auto cutsGeom = gf->createGeometryCollection(std::move(linevec));
+                cutsGeom->setSRID(srid);
+                *cuts = to_capi(cutsGeom.release());
             }
 
             if(dangles) {
@@ -3203,8 +3264,9 @@ extern "C" {
                     linevec[i] = lines[i]->clone();
                 }
 
-                *dangles = gf->createGeometryCollection(std::move(linevec)).release();
-                (*dangles)->setSRID(srid);
+                auto danglesGeom = gf->createGeometryCollection(std::move(linevec));
+                danglesGeom->setSRID(srid);
+                *dangles = to_capi(danglesGeom.release());
             }
 
             if(invalid) {
@@ -3214,8 +3276,9 @@ extern "C" {
                     linevec[i] = lines[i]->clone();
                 }
 
-                *invalid = gf->createGeometryCollection(std::move(linevec)).release();
-                (*invalid)->setSRID(srid);
+                auto invalidGeom = gf->createGeometryCollection(std::move(linevec));
+                invalidGeom->setSRID(srid);
+                *invalid = to_capi(invalidGeom.release());
             }
 
             auto polys = plgnzr.getSurfaces();
@@ -3225,8 +3288,8 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSLineMerge_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSLineMerge_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         using geos::operation::linemerge::LineMerger;
 
@@ -3234,19 +3297,19 @@ extern "C" {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
             const GeometryFactory* gf = handle->geomFactory;
             LineMerger lmrgr;
-            lmrgr.add(g);
+            lmrgr.add(to_cpp(g));
 
             auto lines = lmrgr.getMergedCurves();
 
             auto out = gf->buildGeometry(std::move(lines));
-            out->setSRID(g->getSRID());
+            out->setSRID(to_cpp(g)->getSRID());
 
             return out.release();
         });
     }
 
     std::size_t*
-    GEOSMinimumSpanningTree_r(GEOSContextHandle_t extHandle, const Geometry* const* geoms, unsigned int ngeoms)
+    GEOSMinimumSpanningTree_r(GEOSContextHandle_t extHandle, const GEOSGeometry* const* geoms, unsigned int ngeoms)
     {
         using geos::operation::spanning::SpanningTree;
         using geos::geom::Curve;
@@ -3258,12 +3321,12 @@ extern "C" {
         return execute(extHandle, [&]() {
             std::vector<const Curve*> curvevec(ngeoms);
             for (unsigned int i = 0; i < ngeoms; ++i) {
-                if (geoms[i]) {
-                    auto typeId = geoms[i]->getGeometryTypeId();
+                if (const Geometry* geom = to_cpp(geoms[i])) {
+                    auto typeId = geom->getGeometryTypeId();
                     if (typeId == geos::geom::GEOS_LINESTRING ||
                         typeId == geos::geom::GEOS_CIRCULARSTRING ||
                         typeId == geos::geom::GEOS_COMPOUNDCURVE) {
-                        curvevec[i] = static_cast<const Curve*>(geoms[i]);
+                        curvevec[i] = static_cast<const Curve*>(geom);
                     }
                     else {
                         curvevec[i] = nullptr;
@@ -3285,8 +3348,8 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSLineMergeDirected_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSLineMergeDirected_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         using geos::operation::linemerge::LineMerger;
 
@@ -3294,19 +3357,19 @@ extern "C" {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
             const GeometryFactory* gf = handle->geomFactory;
             LineMerger lmrgr(true);
-            lmrgr.add(g);
+            lmrgr.add(to_cpp(g));
 
             auto lines = lmrgr.getMergedCurves();
 
             auto out = gf->buildGeometry(std::move(lines));
-            out->setSRID(g->getSRID());
+            out->setSRID(to_cpp(g)->getSRID());
 
             return out.release();
         });
     }
 
-    Geometry*
-    GEOSLineSubstring_r(GEOSContextHandle_t extHandle, const Geometry* g, double start_fraction, double end_fraction)
+    GEOSGeometry*
+    GEOSLineSubstring_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double start_fraction, double end_fraction)
     {
         using geos::linearref::LengthIndexedLine;
 
@@ -3318,40 +3381,41 @@ extern "C" {
                 throw IllegalArgumentException("end fraction must be <= 1");
             }
 
-            LengthIndexedLine lil(g);
+            const Geometry* geom = to_cpp(g);
+            LengthIndexedLine lil(geom);
 
-            auto length = g->getLength();
+            auto length = geom->getLength();
 
             auto out = lil.extractLine(start_fraction * length, end_fraction * length);
-            out->setSRID(g->getSRID());
+            out->setSRID(geom->getSRID());
 
             return out.release();
         });
     }
 
-    Geometry*
-    GEOSReverse_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSReverse_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
-            auto g3 = g->reverse();
-            g3->setSRID(g->getSRID());
+            auto g3 = to_cpp(g)->reverse();
+            g3->setSRID(to_cpp(g)->getSRID());
             return g3.release();
         });
     }
 
     void*
-    GEOSGeom_getUserData_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeom_getUserData_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
-            return g->getUserData();
+            return to_cpp(g)->getUserData();
         });
     }
 
     int
-    GEOSGetSRID_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGetSRID_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, 0, [&]() {
-            return g->getSRID();
+            return to_cpp(g)->getSRID();
         });
     }
 
@@ -3375,18 +3439,18 @@ extern "C" {
     }
 
     char
-    GEOSHasZ_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSHasZ_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return g->hasZ();
+            return to_cpp(g)->hasZ();
         });
     }
 
     char
-    GEOSHasM_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSHasM_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return g->hasM();
+            return to_cpp(g)->hasM();
         });
     }
 
@@ -3438,7 +3502,7 @@ extern "C" {
     }
 
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSCoordSeq_create_r(GEOSContextHandle_t extHandle, unsigned int size, unsigned int dims)
     {
         return execute(extHandle, [&]() {
@@ -3446,7 +3510,7 @@ extern "C" {
         });
     }
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSCoordSeq_createWithDimensions_r(GEOSContextHandle_t extHandle, unsigned int size, int hasZ, int hasM)
     {
         return execute(extHandle, [&]() {
@@ -3454,7 +3518,7 @@ extern "C" {
         });
     }
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSCoordSeq_copyFromBuffer_r(GEOSContextHandle_t extHandle, const double* buf, unsigned int size, int hasZ, int hasM)
     {
         return execute(extHandle, [&]() {
@@ -3490,7 +3554,7 @@ extern "C" {
         });
     }
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSCoordSeq_copyFromArrays_r(GEOSContextHandle_t extHandle, const double* x, const double* y, const double* z, const double* m, unsigned int size)
     {
         return execute(extHandle, [&]() {
@@ -3518,13 +3582,13 @@ extern "C" {
     }
 
     int
-    GEOSCoordSeq_copyToArrays_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs,
+    GEOSCoordSeq_copyToArrays_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs,
                                 double* x, double* y, double* z, double* m)
     {
         return execute(extHandle, 0, [&]() {
             CoordinateXYZM c;
-            for (std::size_t i = 0; i < cs->size(); i++) {
-                cs->getAt(i, c);
+            for (std::size_t i = 0; i < to_cpp(cs)->size(); i++) {
+                to_cpp(cs)->getAt(i, c);
                 x[i] = c.x;
                 y[i] = c.y;
                 if (z) {
@@ -3540,13 +3604,14 @@ extern "C" {
     }
 
     int
-    GEOSCoordSeq_copyToBuffer_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs,
+    GEOSCoordSeq_copyToBuffer_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs,
                                 double* buf, int hasZ, int hasM)
     {
         using geos::geom::CoordinateType;
 
         return execute(extHandle, 0, [&]() {
-            CoordinateType srcType = cs->getCoordinateType();
+            const CoordinateSequence* seq = to_cpp(cs);
+            CoordinateType srcType = seq->getCoordinateType();
             CoordinateType dstType;
             std::size_t stride;
             if (hasZ) {
@@ -3568,34 +3633,34 @@ extern "C" {
             }
 
             if (srcType == dstType) {
-                std::memcpy(buf, cs->data(), cs->size() * stride * sizeof(double));
+                std::memcpy(buf, seq->data(), seq->size() * stride * sizeof(double));
             } else {
                 switch(dstType) {
                     case CoordinateType::XY: {
-                        for (std::size_t i = 0; i < cs->size(); i++) {
+                        for (std::size_t i = 0; i < seq->size(); i++) {
                             CoordinateXY* c = reinterpret_cast<CoordinateXY*>(buf + i*stride);
-                            cs->getAt(i, *c);
+                            seq->getAt(i, *c);
                         }
                         break;
                     }
                     case CoordinateType::XYZ: {
-                        for (std::size_t i = 0; i < cs->size(); i++) {
+                        for (std::size_t i = 0; i < seq->size(); i++) {
                             Coordinate* c = reinterpret_cast<Coordinate*>(buf + i*stride);
-                            cs->getAt(i, *c);
+                            seq->getAt(i, *c);
                         }
                         break;
                     }
                     case CoordinateType::XYM: {
-                        for (std::size_t i = 0; i < cs->size(); i++) {
+                        for (std::size_t i = 0; i < seq->size(); i++) {
                             CoordinateXYM* c = reinterpret_cast<CoordinateXYM*>(buf + i*stride);
-                            cs->getAt(i, *c);
+                            seq->getAt(i, *c);
                         }
                         break;
                     }
                     case CoordinateType::XYZM: {
-                        for (std::size_t i = 0; i < cs->size(); i++) {
+                        for (std::size_t i = 0; i < seq->size(); i++) {
                             CoordinateXYZM* c = reinterpret_cast<CoordinateXYZM*>(buf + i*stride);
-                            cs->getAt(i, *c);
+                            seq->getAt(i, *c);
                         }
                         break;
                     }
@@ -3607,120 +3672,120 @@ extern "C" {
     }
 
     char
-    GEOSCoordSeq_hasZ_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs)
+    GEOSCoordSeq_hasZ_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs)
     {
         return execute(extHandle, 2, [&]() {
-            return cs->hasZ();
+            return to_cpp(cs)->hasZ();
         });
     }
 
     char
-    GEOSCoordSeq_hasM_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs)
+    GEOSCoordSeq_hasM_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs)
     {
         return execute(extHandle, 2, [&]() {
-            return cs->hasM();
+            return to_cpp(cs)->hasM();
         });
     }
 
     int
-    GEOSCoordSeq_setOrdinate_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs,
+    GEOSCoordSeq_setOrdinate_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs,
                                unsigned int idx, unsigned int dim, double val)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            cs->setOrdinate(idx, dim, val);
+            to_cpp(cs)->setOrdinate(idx, dim, val);
             return 1;
         });
     }
 
     int
-    GEOSCoordSeq_setX_r(GEOSContextHandle_t extHandle, CoordinateSequence* s, unsigned int idx, double val)
+    GEOSCoordSeq_setX_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* s, unsigned int idx, double val)
     {
         return GEOSCoordSeq_setOrdinate_r(extHandle, s, idx, CoordinateSequence::X, val);
     }
 
     int
-    GEOSCoordSeq_setY_r(GEOSContextHandle_t extHandle, CoordinateSequence* s, unsigned int idx, double val)
+    GEOSCoordSeq_setY_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* s, unsigned int idx, double val)
     {
         return GEOSCoordSeq_setOrdinate_r(extHandle, s, idx, CoordinateSequence::Y, val);
     }
 
     int
-    GEOSCoordSeq_setZ_r(GEOSContextHandle_t extHandle, CoordinateSequence* s, unsigned int idx, double val)
+    GEOSCoordSeq_setZ_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* s, unsigned int idx, double val)
     {
         return GEOSCoordSeq_setOrdinate_r(extHandle, s, idx, CoordinateSequence::Z, val);
     }
 
     int
-    GEOSCoordSeq_setM_r(GEOSContextHandle_t extHandle, CoordinateSequence* s, unsigned int idx, double val)
+    GEOSCoordSeq_setM_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* s, unsigned int idx, double val)
     {
         return GEOSCoordSeq_setOrdinate_r(extHandle, s, idx, CoordinateSequence::M, val);
     }
 
     int
-    GEOSCoordSeq_setXY_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs, unsigned int idx, double x, double y)
+    GEOSCoordSeq_setXY_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs, unsigned int idx, double x, double y)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            cs->setAt(CoordinateXY{x, y}, idx);
+            to_cpp(cs)->setAt(CoordinateXY{x, y}, idx);
             return 1;
         });
     }
 
     int
-    GEOSCoordSeq_setXYZ_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs, unsigned int idx, double x, double y, double z)
+    GEOSCoordSeq_setXYZ_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs, unsigned int idx, double x, double y, double z)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            cs->setAt(Coordinate{x, y, z}, idx);
+            to_cpp(cs)->setAt(Coordinate{x, y, z}, idx);
             return 1;
         });
     }
 
-    CoordinateSequence*
-    GEOSCoordSeq_clone_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs)
+    GEOSCoordSequence*
+    GEOSCoordSeq_clone_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs)
     {
         return execute(extHandle, [&]() {
-            return cs->clone().release();
+            return to_cpp(cs)->clone().release();
         });
     }
 
     int
-    GEOSCoordSeq_getOrdinate_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs,
+    GEOSCoordSeq_getOrdinate_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs,
                                unsigned int idx, unsigned int dim, double* val)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            *val = cs->getOrdinate(idx, dim);
+            *val = to_cpp(cs)->getOrdinate(idx, dim);
             return 1;
         });
     }
 
     int
-    GEOSCoordSeq_getX_r(GEOSContextHandle_t extHandle, const CoordinateSequence* s, unsigned int idx, double* val)
+    GEOSCoordSeq_getX_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* s, unsigned int idx, double* val)
     {
         return GEOSCoordSeq_getOrdinate_r(extHandle, s, idx, CoordinateSequence::X, val);
     }
 
     int
-    GEOSCoordSeq_getY_r(GEOSContextHandle_t extHandle, const CoordinateSequence* s, unsigned int idx, double* val)
+    GEOSCoordSeq_getY_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* s, unsigned int idx, double* val)
     {
         return GEOSCoordSeq_getOrdinate_r(extHandle, s, idx, CoordinateSequence::Y, val);
     }
 
     int
-    GEOSCoordSeq_getZ_r(GEOSContextHandle_t extHandle, const CoordinateSequence* s, unsigned int idx, double* val)
+    GEOSCoordSeq_getZ_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* s, unsigned int idx, double* val)
     {
         return GEOSCoordSeq_getOrdinate_r(extHandle, s, idx, CoordinateSequence::Z, val);
     }
 
     int
-    GEOSCoordSeq_getM_r(GEOSContextHandle_t extHandle, const CoordinateSequence* s, unsigned int idx, double* val)
+    GEOSCoordSeq_getM_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* s, unsigned int idx, double* val)
     {
         return GEOSCoordSeq_getOrdinate_r(extHandle, s, idx, CoordinateSequence::M, val);
     }
 
     int
-    GEOSCoordSeq_getXY_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs, unsigned int idx, double* x, double* y)
+    GEOSCoordSeq_getXY_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs, unsigned int idx, double* x, double* y)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            auto& c = cs->getAt<CoordinateXY>(idx);
+            auto& c = to_cpp(cs)->getAt<CoordinateXY>(idx);
             *x = c.x;
             *y = c.y;
             return 1;
@@ -3728,10 +3793,10 @@ extern "C" {
     }
 
     int
-    GEOSCoordSeq_getXYZ_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs, unsigned int idx, double* x, double* y, double* z)
+    GEOSCoordSeq_getXYZ_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs, unsigned int idx, double* x, double* y, double* z)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            auto& c = cs->getAt(idx);
+            auto& c = to_cpp(cs)->getAt(idx);
             *x = c.x;
             *y = c.y;
             *z = c.z;
@@ -3740,20 +3805,20 @@ extern "C" {
     }
 
     int
-    GEOSCoordSeq_getSize_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs, unsigned int* size)
+    GEOSCoordSeq_getSize_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs, unsigned int* size)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            const std::size_t sz = cs->getSize();
+            const std::size_t sz = to_cpp(cs)->getSize();
             *size = static_cast<unsigned int>(sz);
             return 1;
         });
     }
 
     int
-    GEOSCoordSeq_getDimensions_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs, unsigned int* dims)
+    GEOSCoordSeq_getDimensions_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs, unsigned int* dims)
     {
         return execute<NotInterruptible, NoProgress>(extHandle, 0, [&]() {
-            const std::size_t dim = cs->getDimension();
+            const std::size_t dim = to_cpp(cs)->getDimension();
             *dims = static_cast<unsigned int>(dim);
 
             return 1;
@@ -3761,32 +3826,32 @@ extern "C" {
     }
 
     int
-    GEOSCoordSeq_isCCW_r(GEOSContextHandle_t extHandle, const CoordinateSequence* cs, char* val)
+    GEOSCoordSeq_isCCW_r(GEOSContextHandle_t extHandle, const GEOSCoordSequence* cs, char* val)
     {
         return execute(extHandle, 0, [&]() {
-            *val = geos::algorithm::Orientation::isCCW(cs);
+            *val = geos::algorithm::Orientation::isCCW(to_cpp(cs));
             return 1;
         });
     }
 
     void
-    GEOSCoordSeq_destroy_r(GEOSContextHandle_t extHandle, CoordinateSequence* s)
+    GEOSCoordSeq_destroy_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* s)
     {
         return execute(extHandle, [&]() {
-            delete s;
+            delete to_cpp(s);
         });
     }
 
-    const CoordinateSequence*
-    GEOSGeom_getCoordSeq_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    const GEOSCoordSequence*
+    GEOSGeom_getCoordSeq_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
-            const SimpleCurve* ls = dynamic_cast<const SimpleCurve*>(g);
+            const SimpleCurve* ls = dynamic_cast<const SimpleCurve*>(to_cpp(g));
             if(ls) {
                 return ls->getCoordinatesRO();
             }
 
-            const Point* p = dynamic_cast<const Point*>(g);
+            const Point* p = dynamic_cast<const Point*>(to_cpp(g));
             if(p) {
                 return p->getCoordinatesRO();
             }
@@ -3795,7 +3860,7 @@ extern "C" {
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyPoint_r(GEOSContextHandle_t extHandle)
     {
         return execute(extHandle, [&]() {
@@ -3805,18 +3870,18 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_createPoint_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs)
+    GEOSGeometry*
+    GEOSGeom_createPoint_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
             const GeometryFactory* gf = handle->geomFactory;
 
-            return gf->createPoint(std::unique_ptr<CoordinateSequence>(cs)).release();
+            return gf->createPoint(std::unique_ptr<CoordinateSequence>(to_cpp(cs))).release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createPointFromXY_r(GEOSContextHandle_t extHandle, double x, double y)
     {
         return execute(extHandle, [&]() {
@@ -3828,18 +3893,18 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_createLinearRing_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs)
+    GEOSGeometry*
+    GEOSGeom_createLinearRing_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
             const GeometryFactory* gf = handle->geomFactory;
 
-            return gf->createLinearRing(std::unique_ptr<CoordinateSequence>(cs)).release();
+            return gf->createLinearRing(std::unique_ptr<CoordinateSequence>(to_cpp(cs))).release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyLineString_r(GEOSContextHandle_t extHandle)
     {
         return execute(extHandle, [&]() {
@@ -3850,18 +3915,18 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_createLineString_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs)
+    GEOSGeometry*
+    GEOSGeom_createLineString_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
             const GeometryFactory* gf = handle->geomFactory;
 
-            return gf->createLineString(std::unique_ptr<CoordinateSequence>(cs)).release();
+            return gf->createLineString(std::unique_ptr<CoordinateSequence>(to_cpp(cs))).release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyPolygon_r(GEOSContextHandle_t extHandle)
     {
         return execute(extHandle, [&]() {
@@ -3871,8 +3936,8 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_createPolygon_r(GEOSContextHandle_t extHandle, Geometry* shell, Geometry** holes, unsigned int nholes)
+    GEOSGeometry*
+    GEOSGeom_createPolygon_r(GEOSContextHandle_t extHandle, GEOSGeometry* shell, GEOSGeometry** holes, unsigned int nholes)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
@@ -3881,12 +3946,13 @@ extern "C" {
 
             // Validate input before taking ownership
             for (std::size_t i = 0; i < nholes; i++) {
-                if ((!holes) || (!dynamic_cast<LinearRing*>(holes[i]))) {
+                if ((!holes) || (!dynamic_cast<LinearRing*>(to_cpp(holes[i])))) {
                     good_holes = false;
                     break;
                 }
             }
-            if (!dynamic_cast<LinearRing*>(shell)) {
+            Geometry* shellGeom = to_cpp(shell);
+            if (!dynamic_cast<LinearRing*>(shellGeom)) {
                 good_shell = false;
             }
 
@@ -3894,10 +3960,10 @@ extern "C" {
             // which implies freeing them on exception,
             // see https://trac.osgeo.org/geos/ticket/1111
             if (!(good_holes && good_shell)) {
-                if (shell) delete shell;
+                if (shellGeom) delete shellGeom;
                 for (std::size_t i = 0; i < nholes; i++) {
                     if (holes && holes[i])
-                        delete holes[i];
+                        delete to_cpp(holes[i]);
                 }
                 if (!good_shell)
                     throw IllegalArgumentException("Shell is not a LinearRing");
@@ -3905,11 +3971,11 @@ extern "C" {
                     throw IllegalArgumentException("Hole is not a LinearRing");
             }
 
-            std::unique_ptr<LinearRing> tmpshell(static_cast<LinearRing*>(shell));
+            std::unique_ptr<LinearRing> tmpshell(static_cast<LinearRing*>(shellGeom));
             if (nholes) {
                 std::vector<std::unique_ptr<LinearRing>> tmpholes(nholes);
                 for (size_t i = 0; i < nholes; i++) {
-                    tmpholes[i].reset(static_cast<LinearRing*>(holes[i]));
+                    tmpholes[i].reset(static_cast<LinearRing*>(to_cpp(holes[i])));
                 }
 
                 return gf->createPolygon(std::move(tmpshell), std::move(tmpholes)).release();
@@ -3919,7 +3985,7 @@ extern "C" {
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createRectangle_r(GEOSContextHandle_t extHandle,
                             double xmin, double ymin,
                             double xmax, double ymax)
@@ -3932,18 +3998,18 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_createCircularString_r(GEOSContextHandle_t extHandle, CoordinateSequence* cs)
+    GEOSGeometry*
+    GEOSGeom_createCircularString_r(GEOSContextHandle_t extHandle, GEOSCoordSequence* cs)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
             const GeometryFactory* gf = handle->geomFactory;
 
-            return gf->createCircularString(std::unique_ptr<CoordinateSequence>(cs)).release();
+            return gf->createCircularString(std::unique_ptr<CoordinateSequence>(to_cpp(cs))).release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyCircularString_r(GEOSContextHandle_t extHandle)
     {
         return execute(extHandle, [&]() {
@@ -3954,8 +4020,8 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_createCompoundCurve_r(GEOSContextHandle_t extHandle, Geometry** geoms, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSGeom_createCompoundCurve_r(GEOSContextHandle_t extHandle, GEOSGeometry** geoms, unsigned int ngeoms)
     {
         return execute(extHandle, [&]() -> Geometry* {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
@@ -3964,10 +4030,11 @@ extern "C" {
             bool invalid_input = false;
             std::vector<std::unique_ptr<SimpleCurve>> geom_vec(ngeoms);
             for (std::size_t i = 0; i < ngeoms; i++) {
-                if (SimpleCurve* c = dynamic_cast<SimpleCurve*>(geoms[i])) {
+                Geometry* geom = to_cpp(geoms[i]);
+                if (SimpleCurve* c = dynamic_cast<SimpleCurve*>(geom)) {
                     geom_vec[i].reset(c);
                 } else {
-                    delete geoms[i];
+                    delete geom;
                     invalid_input = true;
                 }
             }
@@ -3980,7 +4047,7 @@ extern "C" {
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyCompoundCurve_r(GEOSContextHandle_t extHandle)
     {
         return execute(extHandle, [&]() {
@@ -3991,8 +4058,8 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_createCurvePolygon_r(GEOSContextHandle_t extHandle, Geometry* p_shell, Geometry** p_holes, unsigned int nholes)
+    GEOSGeometry*
+    GEOSGeom_createCurvePolygon_r(GEOSContextHandle_t extHandle, GEOSGeometry* p_shell, GEOSGeometry** p_holes, unsigned int nholes)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
@@ -4002,19 +4069,21 @@ extern "C" {
             std::unique_ptr<Curve> shell;
             std::vector<std::unique_ptr<Curve>> holes(nholes);
 
-            if (Curve* c = dynamic_cast<Curve*>(p_shell)) {
+            Geometry* shellGeom = to_cpp(p_shell);
+            if (Curve* c = dynamic_cast<Curve*>(shellGeom)) {
                 shell.reset(c);
             } else {
                 good_shell = false;
-                delete p_shell;
+                delete shellGeom;
             }
 
             for (std::size_t i = 0; i < nholes; i++) {
-                if (Curve* c = dynamic_cast<Curve*>(p_holes[i])) {
+                Geometry* holeGeom = to_cpp(p_holes[i]);
+                if (Curve* c = dynamic_cast<Curve*>(holeGeom)) {
                     holes[i].reset(c);
                 } else {
                     good_shell = false;
-                    delete p_holes[i];
+                    delete holeGeom;
                 }
             }
 
@@ -4029,7 +4098,7 @@ extern "C" {
     }
 
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyCurvePolygon_r(GEOSContextHandle_t extHandle)
     {
         return execute(extHandle, [&]() {
@@ -4039,15 +4108,15 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSGeom_clone_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeometry*
+    GEOSGeom_clone_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
-            return g->clone().release();
+            return to_cpp(g)->clone().release();
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_setPrecision_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g,
                             double gridSize, int flags)
     {
@@ -4059,22 +4128,23 @@ extern "C" {
                 newpm = PrecisionModel(scale);
             }
 
-            const PrecisionModel* pm = g->getPrecisionModel();
+            const Geometry* geom = to_cpp(g);
+            const PrecisionModel* pm = geom->getPrecisionModel();
             double cursize = pm->isFloating() ? 0 : 1.0 / pm->getScale();
             std::unique_ptr<Geometry> ret;
             GeometryFactory::Ptr gf =
-                GeometryFactory::create(&newpm, g->getSRID());
+                GeometryFactory::create(&newpm, geom->getSRID());
             if(gridSize != 0 && cursize != gridSize) {
                 GeometryPrecisionReducer reducer(*gf);
                 reducer.setChangePrecisionModel(true);
                 reducer.setUseAreaReducer(!(flags & GEOS_PREC_NO_TOPO));
                 reducer.setPointwise(flags & GEOS_PREC_NO_TOPO);
                 reducer.setRemoveCollapsedComponents(!(flags & GEOS_PREC_KEEP_COLLAPSED));
-                ret = reducer.reduce(*g);
+                ret = reducer.reduce(*geom);
             }
             else {
                 // No need or willing to snap, just change the factory
-                ret = gf->createGeometry(g);
+                ret = gf->createGeometry(geom);
             }
             return ret.release();
         });
@@ -4084,18 +4154,18 @@ extern "C" {
     GEOSGeom_getPrecision_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, -1.0, [&]() {
-            const PrecisionModel* pm = g->getPrecisionModel();
+            const PrecisionModel* pm = to_cpp(g)->getPrecisionModel();
             double cursize = pm->isFloating() ? 0 : 1.0 / pm->getScale();
             return cursize;
         });
     }
 
     GEOSGeometry*
-    GEOSCurveToLine_r(GEOSContextHandle_t extHandle, const Geometry *g,
+    GEOSCurveToLine_r(GEOSContextHandle_t extHandle, const GEOSGeometry *g,
                       const GEOSCurveToLineParams* params)
     {
         return execute(extHandle, [&]() {
-            return g->getLinearized(*params).release();
+            return to_cpp(g)->getLinearized(*to_cpp(params)).release();
         });
     }
 
@@ -4104,7 +4174,7 @@ extern "C" {
                                               double toleranceValue)
     {
         return execute(extHandle, 0, [&]() {
-            params->setMaxStepDegrees(toleranceValue);
+            to_cpp(params)->setMaxStepDegrees(toleranceValue);
             return 1;
         });
     }
@@ -4114,7 +4184,7 @@ extern "C" {
                                             double toleranceValue)
     {
         return execute(extHandle, 0, [&]() {
-            params->setMaxDeviation(toleranceValue);
+            to_cpp(params)->setMaxDeviation(toleranceValue);
             return 1;
         });
     }
@@ -4124,7 +4194,7 @@ extern "C" {
                       const GEOSLineToCurveParams* params)
     {
         return execute(extHandle, [&]() {
-            return g->getCurved(*params).release();
+            return to_cpp(g)->getCurved(*to_cpp(params)).release();
         });
     }
 
@@ -4132,7 +4202,7 @@ extern "C" {
     GEOSLineToCurveParams_setMaxAngleDifferenceDegrees_r(GEOSContextHandle_t extHandle, GEOSLineToCurveParams* params, double tolerance)
     {
         return execute(extHandle, 0, [&]() {
-            params->setMaxAngleDifferenceDegrees(tolerance);
+            to_cpp(params)->setMaxAngleDifferenceDegrees(tolerance);
             return 1;
         });
     }
@@ -4141,7 +4211,7 @@ extern "C" {
     GEOSLineToCurveParams_setMaxStepDegrees_r(GEOSContextHandle_t extHandle, GEOSLineToCurveParams* params, double tolerance)
     {
         return execute(extHandle, 0, [&]() {
-            params->setMaxStepDegrees(tolerance);
+            to_cpp(params)->setMaxStepDegrees(tolerance);
             return 1;
         });
     }
@@ -4150,87 +4220,87 @@ extern "C" {
     GEOSLineToCurveParams_setRadiusTolerance_r(GEOSContextHandle_t extHandle, GEOSLineToCurveParams* params, double tolerance)
     {
         return execute(extHandle, 0, [&]() {
-            params->setRadiusTolerance(tolerance);
+            to_cpp(params)->setRadiusTolerance(tolerance);
             return 1;
         });
     }
 
     int
-    GEOSGeom_getDimensions_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeom_getDimensions_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, 0, [&]() {
-            return (int) g->getDimension();
+            return (int) to_cpp(g)->getDimension();
         });
     }
 
     int
-    GEOSGeom_getCoordinateDimension_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    GEOSGeom_getCoordinateDimension_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, 0, [&]() {
-            return (int)(g->getCoordinateDimension());
+            return (int)(to_cpp(g)->getCoordinateDimension());
         });
     }
 
     int
-    GEOSGeom_getXMin_r(GEOSContextHandle_t extHandle, const Geometry* g, double* value)
+    GEOSGeom_getXMin_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double* value)
     {
         return execute(extHandle, 0, [&]() {
-            if(g->isEmpty()) {
+            if(to_cpp(g)->isEmpty()) {
                 return 0;
             }
 
-            *value = g->getEnvelopeInternal()->getMinX();
+            *value = to_cpp(g)->getEnvelopeInternal()->getMinX();
             return 1;
         });
     }
 
     int
-    GEOSGeom_getXMax_r(GEOSContextHandle_t extHandle, const Geometry* g, double* value)
+    GEOSGeom_getXMax_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double* value)
     {
         return execute(extHandle, 0, [&]() {
-            if(g->isEmpty()) {
+            if(to_cpp(g)->isEmpty()) {
                 return 0;
             }
 
-            *value = g->getEnvelopeInternal()->getMaxX();
+            *value = to_cpp(g)->getEnvelopeInternal()->getMaxX();
             return 1;
         });
     }
 
     int
-    GEOSGeom_getYMin_r(GEOSContextHandle_t extHandle, const Geometry* g, double* value)
+    GEOSGeom_getYMin_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double* value)
     {
         return execute(extHandle, 0, [&]() {
-            if(g->isEmpty()) {
+            if(to_cpp(g)->isEmpty()) {
                 return 0;
             }
 
-            *value = g->getEnvelopeInternal()->getMinY();
+            *value = to_cpp(g)->getEnvelopeInternal()->getMinY();
             return 1;
         });
     }
 
     int
-    GEOSGeom_getYMax_r(GEOSContextHandle_t extHandle, const Geometry* g, double* value)
+    GEOSGeom_getYMax_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double* value)
     {
         return execute(extHandle, 0, [&]() {
-            if(g->isEmpty()) {
+            if(to_cpp(g)->isEmpty()) {
                 return 0;
             }
 
-            *value = g->getEnvelopeInternal()->getMaxY();
+            *value = to_cpp(g)->getEnvelopeInternal()->getMaxY();
             return 1;
         });
     }
 
     int
-    GEOSGeom_getExtent_r(GEOSContextHandle_t extHandle, const Geometry* g, double* xmin, double* ymin, double* xmax, double* ymax)
+    GEOSGeom_getExtent_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double* xmin, double* ymin, double* xmax, double* ymax)
     {
         return execute(extHandle, 0, [&]() {
-            if(g->isEmpty()) {
+            if(to_cpp(g)->isEmpty()) {
                 return 0;
             }
-            const Envelope* extent = g->getEnvelopeInternal();
+            const Envelope* extent = to_cpp(g)->getEnvelopeInternal();
             *xmin = extent->getMinX();
             *ymin = extent->getMinY();
             *xmax = extent->getMaxX();
@@ -4239,29 +4309,29 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSSimplify_r(GEOSContextHandle_t extHandle, const Geometry* g1, double tolerance)
+    GEOSGeometry*
+    GEOSSimplify_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double tolerance)
     {
         return execute(extHandle, [&]() {
-            Geometry::Ptr g3(geos::simplify::DouglasPeuckerSimplifier::simplify(g1, tolerance));
-            g3->setSRID(g1->getSRID());
+            Geometry::Ptr g3(geos::simplify::DouglasPeuckerSimplifier::simplify(to_cpp(g1), tolerance));
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSTopologyPreserveSimplify_r(GEOSContextHandle_t extHandle, const Geometry* g1, double tolerance)
+    GEOSGeometry*
+    GEOSTopologyPreserveSimplify_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double tolerance)
     {
         return execute(extHandle, [&]() {
-            Geometry::Ptr g3(geos::simplify::TopologyPreservingSimplifier::simplify(g1, tolerance));
-            g3->setSRID(g1->getSRID());
+            Geometry::Ptr g3(geos::simplify::TopologyPreservingSimplifier::simplify(to_cpp(g1), tolerance));
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
 
     /* WKT Reader */
-    WKTReader*
+    GEOSWKTReader*
     GEOSWKTReader_create_r(GEOSContextHandle_t extHandle)
     {
         return execute(extHandle, [&]() {
@@ -4271,32 +4341,32 @@ extern "C" {
     }
 
     void
-    GEOSWKTReader_destroy_r(GEOSContextHandle_t extHandle, WKTReader* reader)
+    GEOSWKTReader_destroy_r(GEOSContextHandle_t extHandle, GEOSWKTReader* reader)
     {
         return execute(extHandle, [&]() {
-            delete reader;
+            delete to_cpp(reader);
         });
     }
 
     void
-    GEOSWKTReader_setFixStructure_r(GEOSContextHandle_t extHandle, WKTReader* reader, char doFix)
+    GEOSWKTReader_setFixStructure_r(GEOSContextHandle_t extHandle, GEOSWKTReader* reader, char doFix)
     {
         return execute(extHandle, [&]() {
-            return reader->setFixStructure(doFix);
+            return to_cpp(reader)->setFixStructure(doFix);
         });
     }
 
-    Geometry*
-    GEOSWKTReader_read_r(GEOSContextHandle_t extHandle, WKTReader* reader, const char* wkt)
+    GEOSGeometry*
+    GEOSWKTReader_read_r(GEOSContextHandle_t extHandle, GEOSWKTReader* reader, const char* wkt)
     {
         return execute(extHandle, [&]() {
             const std::string wktstring(wkt);
-            return reader->read(wktstring).release();
+            return to_cpp(reader)->read(wktstring).release();
         });
     }
 
     /* WKT Writer */
-    WKTWriter*
+    GEOSWKTWriter*
     GEOSWKTWriter_create_r(GEOSContextHandle_t extHandle)
     {
         using geos::io::WKTWriter;
@@ -4307,66 +4377,66 @@ extern "C" {
     }
 
     void
-    GEOSWKTWriter_destroy_r(GEOSContextHandle_t extHandle, WKTWriter* Writer)
+    GEOSWKTWriter_destroy_r(GEOSContextHandle_t extHandle, GEOSWKTWriter* Writer)
     {
         execute(extHandle, [&]() {
-            delete Writer;
+            delete to_cpp(Writer);
         });
     }
 
 
     char*
-    GEOSWKTWriter_write_r(GEOSContextHandle_t extHandle, WKTWriter* writer, const Geometry* geom)
+    GEOSWKTWriter_write_r(GEOSContextHandle_t extHandle, GEOSWKTWriter* writer, const GEOSGeometry* geom)
     {
         return execute(extHandle, [&]() {
-            std::string sgeom(writer->write(geom));
+            std::string sgeom(to_cpp(writer)->write(to_cpp(geom)));
             char* result = gstrdup(sgeom);
             return result;
         });
     }
 
     void
-    GEOSWKTWriter_setTrim_r(GEOSContextHandle_t extHandle, WKTWriter* writer, char trim)
+    GEOSWKTWriter_setTrim_r(GEOSContextHandle_t extHandle, GEOSWKTWriter* writer, char trim)
     {
         execute(extHandle, [&]() {
-            writer->setTrim(0 != trim);
+            to_cpp(writer)->setTrim(0 != trim);
         });
     }
 
     void
-    GEOSWKTWriter_setRoundingPrecision_r(GEOSContextHandle_t extHandle, WKTWriter* writer, int precision)
+    GEOSWKTWriter_setRoundingPrecision_r(GEOSContextHandle_t extHandle, GEOSWKTWriter* writer, int precision)
     {
         execute(extHandle, [&]() {
-            writer->setRoundingPrecision(precision);
+            to_cpp(writer)->setRoundingPrecision(precision);
         });
     }
 
     void
-    GEOSWKTWriter_setOutputDimension_r(GEOSContextHandle_t extHandle, WKTWriter* writer, int dim)
+    GEOSWKTWriter_setOutputDimension_r(GEOSContextHandle_t extHandle, GEOSWKTWriter* writer, int dim)
     {
         execute(extHandle, [&]() {
-            writer->setOutputDimension(static_cast<uint8_t>(dim));
+            to_cpp(writer)->setOutputDimension(static_cast<uint8_t>(dim));
         });
     }
 
     int
-    GEOSWKTWriter_getOutputDimension_r(GEOSContextHandle_t extHandle, WKTWriter* writer)
+    GEOSWKTWriter_getOutputDimension_r(GEOSContextHandle_t extHandle, GEOSWKTWriter* writer)
     {
         return execute(extHandle, -1, [&]() {
-            return writer->getOutputDimension();
+            return to_cpp(writer)->getOutputDimension();
         });
     }
 
     void
-    GEOSWKTWriter_setOld3D_r(GEOSContextHandle_t extHandle, WKTWriter* writer, int useOld3D)
+    GEOSWKTWriter_setOld3D_r(GEOSContextHandle_t extHandle, GEOSWKTWriter* writer, int useOld3D)
     {
         execute(extHandle, [&]() {
-            writer->setOld3D(0 != useOld3D);
+            to_cpp(writer)->setOld3D(0 != useOld3D);
         });
     }
 
     /* WKB Reader */
-    WKBReader*
+    GEOSWKBReader*
     GEOSWKBReader_create_r(GEOSContextHandle_t extHandle)
     {
         using geos::io::WKBReader;
@@ -4378,18 +4448,18 @@ extern "C" {
     }
 
     void
-    GEOSWKBReader_destroy_r(GEOSContextHandle_t extHandle, WKBReader* reader)
+    GEOSWKBReader_destroy_r(GEOSContextHandle_t extHandle, GEOSWKBReader* reader)
     {
         execute(extHandle, [&]() {
-            delete reader;
+            delete to_cpp(reader);
         });
     }
 
     void
-    GEOSWKBReader_setFixStructure_r(GEOSContextHandle_t extHandle, WKBReader* reader, char doFix)
+    GEOSWKBReader_setFixStructure_r(GEOSContextHandle_t extHandle, GEOSWKBReader* reader, char doFix)
     {
         return execute(extHandle, [&]() {
-            return reader->setFixStructure(doFix);
+            return to_cpp(reader)->setFixStructure(doFix);
         });
     }
 
@@ -4400,26 +4470,26 @@ extern "C" {
         }
     };
 
-    Geometry*
-    GEOSWKBReader_read_r(GEOSContextHandle_t extHandle, WKBReader* reader, const unsigned char* wkb, std::size_t size)
+    GEOSGeometry*
+    GEOSWKBReader_read_r(GEOSContextHandle_t extHandle, GEOSWKBReader* reader, const unsigned char* wkb, std::size_t size)
     {
         return execute(extHandle, [&]() {
-            return reader->read(wkb, size).release();
+            return to_cpp(reader)->read(wkb, size).release();
         });
     }
 
-    Geometry*
-    GEOSWKBReader_readHEX_r(GEOSContextHandle_t extHandle, WKBReader* reader, const unsigned char* hex, std::size_t size)
+    GEOSGeometry*
+    GEOSWKBReader_readHEX_r(GEOSContextHandle_t extHandle, GEOSWKBReader* reader, const unsigned char* hex, std::size_t size)
     {
         return execute(extHandle, [&]() {
             std::string_view hexstring(reinterpret_cast<const char*>(hex), size);
 
-            return reader->readHEX(hexstring).release();
+            return to_cpp(reader)->readHEX(hexstring).release();
         });
     }
 
     /* WKB Writer */
-    WKBWriter*
+    GEOSWKBWriter*
     GEOSWKBWriter_create_r(GEOSContextHandle_t extHandle)
     {
         using geos::io::WKBWriter;
@@ -4430,21 +4500,21 @@ extern "C" {
     }
 
     void
-    GEOSWKBWriter_destroy_r(GEOSContextHandle_t extHandle, WKBWriter* Writer)
+    GEOSWKBWriter_destroy_r(GEOSContextHandle_t extHandle, GEOSWKBWriter* Writer)
     {
         execute(extHandle, [&]() {
-            delete Writer;
+            delete to_cpp(Writer);
         });
     }
 
 
     /* The caller owns the result */
     unsigned char*
-    GEOSWKBWriter_write_r(GEOSContextHandle_t extHandle, WKBWriter* writer, const Geometry* geom, std::size_t* size)
+    GEOSWKBWriter_write_r(GEOSContextHandle_t extHandle, GEOSWKBWriter* writer, const GEOSGeometry* geom, std::size_t* size)
     {
         return execute(extHandle, [&]() {
             std::ostringstream os(std::ios_base::binary);
-            writer->write(*geom, os);
+            to_cpp(writer)->write(*to_cpp(geom), os);
 
 #if __cplusplus >= 202002L
             const std::string_view wkbstring = os.view();
@@ -4463,11 +4533,11 @@ extern "C" {
 
     /* The caller owns the result */
     unsigned char*
-    GEOSWKBWriter_writeHEX_r(GEOSContextHandle_t extHandle, WKBWriter* writer, const Geometry* geom, std::size_t* size)
+    GEOSWKBWriter_writeHEX_r(GEOSContextHandle_t extHandle, GEOSWKBWriter* writer, const GEOSGeometry* geom, std::size_t* size)
     {
         return execute(extHandle, [&]() {
             std::ostringstream os(std::ios_base::binary);
-            writer->writeHEX(*geom, os);
+            to_cpp(writer)->writeHEX(*to_cpp(geom), os);
 #if __cplusplus >= 202002L
             const std::string_view wkbstring = os.view();
 #else
@@ -4488,7 +4558,7 @@ extern "C" {
     GEOSWKBWriter_getOutputDimension_r(GEOSContextHandle_t extHandle, const GEOSWKBWriter* writer)
     {
         return execute(extHandle, 0, [&]() {
-            return writer->getOutputDimension();
+            return to_cpp(writer)->getOutputDimension();
         });
     }
 
@@ -4496,7 +4566,7 @@ extern "C" {
     GEOSWKBWriter_setOutputDimension_r(GEOSContextHandle_t extHandle, GEOSWKBWriter* writer, int newDimension)
     {
         execute(extHandle, [&]() {
-            writer->setOutputDimension(static_cast<uint8_t>(newDimension));
+            to_cpp(writer)->setOutputDimension(static_cast<uint8_t>(newDimension));
         });
     }
 
@@ -4504,7 +4574,7 @@ extern "C" {
     GEOSWKBWriter_getByteOrder_r(GEOSContextHandle_t extHandle, const GEOSWKBWriter* writer)
     {
         return execute(extHandle, 0, [&]() {
-            return writer->getByteOrder();
+            return to_cpp(writer)->getByteOrder();
         });
     }
 
@@ -4512,7 +4582,7 @@ extern "C" {
     GEOSWKBWriter_setByteOrder_r(GEOSContextHandle_t extHandle, GEOSWKBWriter* writer, int newByteOrder)
     {
         execute(extHandle, [&]() {
-            writer->setByteOrder(newByteOrder);
+            to_cpp(writer)->setByteOrder(newByteOrder);
         });
     }
 
@@ -4520,7 +4590,7 @@ extern "C" {
     GEOSWKBWriter_getIncludeSRID_r(GEOSContextHandle_t extHandle, const GEOSWKBWriter* writer)
     {
         return execute(extHandle, 2, [&]{
-            return writer->getIncludeSRID();
+            return to_cpp(writer)->getIncludeSRID();
         });
     }
 
@@ -4528,7 +4598,7 @@ extern "C" {
     GEOSWKBWriter_setIncludeSRID_r(GEOSContextHandle_t extHandle, GEOSWKBWriter* writer, const char newIncludeSRID)
     {
         execute(extHandle, [&]{
-            writer->setIncludeSRID(newIncludeSRID);
+            to_cpp(writer)->setIncludeSRID(newIncludeSRID);
         });
     }
 
@@ -4536,7 +4606,7 @@ extern "C" {
     GEOSWKBWriter_getFlavor_r(GEOSContextHandle_t extHandle, const GEOSWKBWriter* writer)
     {
         return execute(extHandle, -1, [&]{
-            return writer->getFlavor();
+            return to_cpp(writer)->getFlavor();
         });
     }
 
@@ -4544,12 +4614,12 @@ extern "C" {
     GEOSWKBWriter_setFlavor_r(GEOSContextHandle_t extHandle, GEOSWKBWriter* writer, int flavor)
     {
         execute(extHandle, [&]{
-            writer->setFlavor(flavor);
+            to_cpp(writer)->setFlavor(flavor);
         });
     }
 
     /* GeoJSON Reader */
-    GeoJSONReader*
+    GEOSGeoJSONReader*
     GEOSGeoJSONReader_create_r(GEOSContextHandle_t extHandle)
     {
         using geos::io::GeoJSONReader;
@@ -4564,21 +4634,21 @@ extern "C" {
     GEOSGeoJSONReader_destroy_r(GEOSContextHandle_t extHandle, GEOSGeoJSONReader* reader)
     {
         return execute(extHandle, [&]() {
-            delete reader;
+            delete to_cpp(reader);
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeoJSONReader_readGeometry_r(GEOSContextHandle_t extHandle, GEOSGeoJSONReader* reader, const char* geojson)
     {
         return execute(extHandle, [&]() {
             const std::string geojsonstring(geojson);
-            return reader->read(geojsonstring).release();
+            return to_cpp(reader)->read(geojsonstring).release();
         });
     }
 
     /* GeoJSON Writer */
-    GeoJSONWriter*
+    GEOSGeoJSONWriter*
     GEOSGeoJSONWriter_create_r(GEOSContextHandle_t extHandle)
     {
         using geos::io::GeoJSONWriter;
@@ -4592,7 +4662,7 @@ extern "C" {
     GEOSGeoJSONWriter_destroy_r(GEOSContextHandle_t extHandle, GEOSGeoJSONWriter* writer)
     {
         return execute(extHandle, [&]() {
-            delete writer;
+            delete to_cpp(writer);
         });
     }
 
@@ -4602,9 +4672,9 @@ extern "C" {
         return execute(extHandle, [&]() {
             std::string geojson;
             if (indent >= 0) {
-                geojson = writer->writeFormatted(g, geos::io::GeoJSONType::GEOMETRY, indent);
+                geojson = to_cpp(writer)->writeFormatted(to_cpp(g), geos::io::GeoJSONType::GEOMETRY, indent);
             } else {
-                geojson = writer->write(g, geos::io::GeoJSONType::GEOMETRY);
+                geojson = to_cpp(writer)->write(to_cpp(g), geos::io::GeoJSONType::GEOMETRY);
             }
             char* result = gstrdup(geojson);
             return result;
@@ -4612,18 +4682,18 @@ extern "C" {
     }
 
     void
-    GEOSGeoJSONWriter_setOutputDimension_r(GEOSContextHandle_t extHandle, GeoJSONWriter* writer, int dim)
+    GEOSGeoJSONWriter_setOutputDimension_r(GEOSContextHandle_t extHandle, GEOSGeoJSONWriter* writer, int dim)
     {
         execute(extHandle, [&]() {
-            writer->setOutputDimension(static_cast<uint8_t>(dim));
+            to_cpp(writer)->setOutputDimension(static_cast<uint8_t>(dim));
         });
     }
 
     int
-    GEOSGeoJSONWriter_getOutputDimension_r(GEOSContextHandle_t extHandle, GeoJSONWriter* writer)
+    GEOSGeoJSONWriter_getOutputDimension_r(GEOSContextHandle_t extHandle, GEOSGeoJSONWriter* writer)
     {
         return execute(extHandle, -1, [&]() {
-            return writer->getOutputDimension();
+            return to_cpp(writer)->getOutputDimension();
         });
     }
 
@@ -4632,171 +4702,175 @@ extern "C" {
 // Prepared Geometry
 //-----------------------------------------------------------------
 
-    const PreparedGeometry*
-    GEOSPrepare_r(GEOSContextHandle_t extHandle, const Geometry* g)
+    const GEOSPreparedGeometry*
+    GEOSPrepare_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
-            return geos::geom::prep::PreparedGeometryFactory::prepare(g).release();
+            return geos::geom::prep::PreparedGeometryFactory::prepare(to_cpp(g)).release();
         });
     }
 
     void
-    GEOSPreparedGeom_destroy_r(GEOSContextHandle_t extHandle, const PreparedGeometry* a)
+    GEOSPreparedGeom_destroy_r(GEOSContextHandle_t extHandle, const GEOSPreparedGeometry* a)
     {
         execute(extHandle, [&]() {
-            delete a;
+            delete to_cpp(a);
         });
     }
 
     char
     GEOSPreparedContains_r(GEOSContextHandle_t extHandle,
-                           const PreparedGeometry* pg, const Geometry* g)
+                           const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->contains(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->contains(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedContainsXY_r(GEOSContextHandle_t extHandle,
-                           const PreparedGeometry* pg, double x, double y)
+                           const GEOSPreparedGeometry* pg, double x, double y)
     {
         extHandle->point2d->setXY(x, y);
 
-        return GEOSPreparedContains_r(extHandle, pg, extHandle->point2d.get());
+        return GEOSPreparedContains_r(extHandle, pg, to_capi(extHandle->point2d.get()));
     }
 
     char
     GEOSPreparedContainsProperly_r(GEOSContextHandle_t extHandle,
-                                   const PreparedGeometry* pg, const Geometry* g)
+                                   const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->containsProperly(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->containsProperly(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedCoveredBy_r(GEOSContextHandle_t extHandle,
-                            const PreparedGeometry* pg, const Geometry* g)
+                            const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->coveredBy(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->coveredBy(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedCovers_r(GEOSContextHandle_t extHandle,
-                         const PreparedGeometry* pg, const Geometry* g)
+                         const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->covers(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->covers(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedCrosses_r(GEOSContextHandle_t extHandle,
-                          const PreparedGeometry* pg, const Geometry* g)
+                          const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->crosses(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->crosses(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedDisjoint_r(GEOSContextHandle_t extHandle,
-                           const PreparedGeometry* pg, const Geometry* g)
+                           const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->disjoint(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->disjoint(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedIntersects_r(GEOSContextHandle_t extHandle,
-                             const PreparedGeometry* pg, const Geometry* g)
+                             const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->intersects(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->intersects(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedIntersectsXY_r(GEOSContextHandle_t extHandle,
-                             const PreparedGeometry* pg, double x, double y)
+                             const GEOSPreparedGeometry* pg, double x, double y)
     {
         extHandle->point2d->setXY(x, y);
 
-        return GEOSPreparedIntersects_r(extHandle, pg, extHandle->point2d.get());
+        return GEOSPreparedIntersects_r(extHandle, pg, to_capi(extHandle->point2d.get()));
     }
 
     char
     GEOSPreparedOverlaps_r(GEOSContextHandle_t extHandle,
-                           const PreparedGeometry* pg, const Geometry* g)
+                           const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->overlaps(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->overlaps(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedTouches_r(GEOSContextHandle_t extHandle,
-                          const PreparedGeometry* pg, const Geometry* g)
+                          const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->touches(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->touches(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char
     GEOSPreparedWithin_r(GEOSContextHandle_t extHandle,
-                         const PreparedGeometry* pg, const Geometry* g)
+                         const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->within(convertToLineIfNeeded(extHandle, g));
+            return to_cpp(pg)->within(convertToLineIfNeeded(extHandle, g));
         });
     }
 
     char *
     GEOSPreparedRelate_r(GEOSContextHandle_t extHandle,
-                         const PreparedGeometry* pg, const Geometry* g)
+                         const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() -> char * {
-            return gstrdup(pg->relate(convertToLineIfNeeded(extHandle, g))->toString());
+            return gstrdup(to_cpp(pg)->relate(convertToLineIfNeeded(extHandle, g))->toString());
         });
     }
 
     char
     GEOSPreparedRelatePattern_r(GEOSContextHandle_t extHandle,
-                         const PreparedGeometry* pg, const Geometry* g, const char* imPattern)
+                         const GEOSPreparedGeometry* pg, const GEOSGeometry* g, const char* imPattern)
     {
         return execute(extHandle, 2, [&]() {
-            return pg->relate(convertToLineIfNeeded(extHandle, g), std::string(imPattern));
+            return to_cpp(pg)->relate(convertToLineIfNeeded(extHandle, g), std::string(imPattern));
         });
     }
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSPreparedNearestPoints_r(GEOSContextHandle_t extHandle,
-                         const PreparedGeometry* pg, const Geometry* g)
+                         const GEOSPreparedGeometry* pg, const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() -> geos::geom::CoordinateSequence* {
-            if (g->hasCurvedComponents()) {
-                geos::operation::distance::DistanceOp dop(pg->getGeometry(), *g);
+            const PreparedGeometry* prep = to_cpp(pg);
+            const Geometry* geom = to_cpp(g);
+            if (geom->hasCurvedComponents()) {
+                geos::operation::distance::DistanceOp dop(prep->getGeometry(), *geom);
                 return dop.nearestPoints().release();
             }
-            return pg->nearestPoints(g).release();
+            return prep->nearestPoints(geom).release();
         });
     }
 
     int
     GEOSPreparedDistance_r(GEOSContextHandle_t extHandle,
-                         const PreparedGeometry* pg,
-                         const Geometry* g, double* dist)
+                         const GEOSPreparedGeometry* pg,
+                         const GEOSGeometry* g, double* dist)
     {
         return execute(extHandle, 0, [&]() {
-            if (g->hasCurvedComponents()) {
-                *dist = pg->getGeometry().distance(g);
+            const PreparedGeometry* prep = to_cpp(pg);
+            const Geometry* geom = to_cpp(g);
+            if (geom->hasCurvedComponents()) {
+                *dist = prep->getGeometry().distance(geom);
             } else {
-                *dist = pg->distance(g);
+                *dist = prep->distance(geom);
             }
             return 1;
         });
@@ -4804,14 +4878,16 @@ extern "C" {
 
     char
     GEOSPreparedDistanceWithin_r(GEOSContextHandle_t extHandle,
-                         const PreparedGeometry* pg,
-                         const Geometry* g, double dist)
+                         const GEOSPreparedGeometry* pg,
+                         const GEOSGeometry* g, double dist)
     {
         return execute(extHandle, 2, [&]() {
-            if (g->hasCurvedComponents()) {
-                return pg->getGeometry().isWithinDistance(g, dist);
+            const PreparedGeometry* prep = to_cpp(pg);
+            const Geometry* geom = to_cpp(g);
+            if (geom->hasCurvedComponents()) {
+                return prep->getGeometry().isWithinDistance(geom, dist);
             }
-            return pg->isWithinDistance(g, dist);
+            return prep->isWithinDistance(geom, dist);
         });
     }
 
@@ -4825,7 +4901,7 @@ extern "C" {
                          std::size_t nodeCapacity)
     {
         return execute(extHandle, [&]() {
-            return new GEOSSTRtree(nodeCapacity);
+            return new geos::index::strtree::TemplateSTRtree<void*>(nodeCapacity);
         });
     }
 
@@ -4834,7 +4910,7 @@ extern "C" {
                         GEOSSTRtree* tree)
     {
         return execute(extHandle, 0, [&]() {
-            tree->build();
+            to_cpp(tree)->build();
             return 1;
         });
     }
@@ -4842,31 +4918,31 @@ extern "C" {
     void
     GEOSSTRtree_insert_r(GEOSContextHandle_t extHandle,
                          GEOSSTRtree* tree,
-                         const Geometry* g,
+                         const GEOSGeometry* g,
                          void* item)
     {
         execute(extHandle, [&]() {
-            tree->insert(g->getEnvelopeInternal(), item);
+            to_cpp(tree)->insert(to_cpp(g)->getEnvelopeInternal(), item);
         });
     }
 
     void
     GEOSSTRtree_query_r(GEOSContextHandle_t extHandle,
                         GEOSSTRtree* tree,
-                        const Geometry* g,
+                        const GEOSGeometry* g,
                         GEOSQueryCallback callback,
                         void* userdata)
     {
         execute(extHandle, [&]() {
             CAPI_ItemVisitor visitor(callback, userdata);
-            tree->query(g->getEnvelopeInternal(), visitor);
+            to_cpp(tree)->query(to_cpp(g)->getEnvelopeInternal(), visitor);
         });
     }
 
     const GEOSGeometry*
     GEOSSTRtree_nearest_r(GEOSContextHandle_t extHandle,
                           GEOSSTRtree* tree,
-                          const Geometry* geom)
+                          const GEOSGeometry* geom)
     {
         return (const GEOSGeometry*) GEOSSTRtree_nearest_generic_r(extHandle, tree, geom, geom, nullptr, nullptr);
     }
@@ -4875,7 +4951,7 @@ extern "C" {
     GEOSSTRtree_nearest_generic_r(GEOSContextHandle_t extHandle,
                                   GEOSSTRtree* tree,
                                   const void* item,
-                                  const Geometry* itemEnvelope,
+                                  const GEOSGeometry* itemEnvelope,
                                   GEOSDistanceCallback distancefn,
                                   void* userdata)
     {
@@ -4907,10 +4983,10 @@ extern "C" {
         return execute(extHandle, [&]() {
             if(distancefn) {
                 CustomItemDistance itemDistance(distancefn, userdata);
-                return tree->nearestNeighbour(*itemEnvelope->getEnvelopeInternal(), (void*) item, itemDistance);
+                return to_cpp(tree)->nearestNeighbour(*to_cpp(itemEnvelope)->getEnvelopeInternal(), (void*) item, itemDistance);
             }
             else {
-                return tree->nearestNeighbour<GeometryDistance>(*itemEnvelope->getEnvelopeInternal(), (void*) item);
+                return to_cpp(tree)->nearestNeighbour<GeometryDistance>(*to_cpp(itemEnvelope)->getEnvelopeInternal(), (void*) item);
             }
         });
     }
@@ -4923,17 +4999,17 @@ extern "C" {
     {
         return execute(extHandle, [&]() {
             CAPI_ItemVisitor visitor(callback, userdata);
-            tree->iterate(visitor);
+            to_cpp(tree)->iterate(visitor);
         });
     }
 
     char
     GEOSSTRtree_remove_r(GEOSContextHandle_t extHandle,
                          GEOSSTRtree* tree,
-                         const Geometry* g,
+                         const GEOSGeometry* g,
                          void* item) {
         return execute(extHandle, 2, [&]() {
-            return tree->remove(g->getEnvelopeInternal(), item);
+            return to_cpp(tree)->remove(to_cpp(g)->getEnvelopeInternal(), item);
         });
     }
 
@@ -4942,21 +5018,21 @@ extern "C" {
                           GEOSSTRtree* tree)
     {
         return execute(extHandle, [&]() {
-            delete tree;
+            delete to_cpp(tree);
         });
     }
 
     double
     GEOSProject_r(GEOSContextHandle_t extHandle,
-                  const Geometry* g,
-                  const Geometry* p)
+                  const GEOSGeometry* g,
+                  const GEOSGeometry* p)
     {
         return execute(extHandle, -1.0, [&]() {
-            const Point* point = dynamic_cast<const Point*>(p);
+            const Point* point = dynamic_cast<const Point*>(to_cpp(p));
             if(!point || point->isEmpty()) {
                 throw IllegalArgumentException("third argument of GEOSProject_r must be non-empty Point");
             }
-            const geos::geom::Coordinate inputPt(*p->getCoordinate());
+            const geos::geom::Coordinate inputPt(*to_cpp(p)->getCoordinate());
             const auto inputLine = convertToLineIfNeeded(extHandle, g);
 
             return geos::linearref::LengthIndexedLine(inputLine).project(inputPt);
@@ -4964,8 +5040,8 @@ extern "C" {
     }
 
 
-    Geometry*
-    GEOSInterpolate_r(GEOSContextHandle_t extHandle, const Geometry* g, double d)
+    GEOSGeometry*
+    GEOSInterpolate_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g, double d)
     {
         return execute(extHandle, [&]() {
             GEOSContextHandleInternal_t* handle = reinterpret_cast<GEOSContextHandleInternal_t*>(extHandle);
@@ -4977,29 +5053,30 @@ extern "C" {
 
             std::unique_ptr<Point> point;
 
+            const Geometry* geom = to_cpp(g);
             if (coord.isNull()) {
-                point = gf->createPoint(g->hasZ(), g->hasM());
+                point = gf->createPoint(geom->hasZ(), geom->hasM());
             } else {
-                auto seq = std::make_unique<CoordinateSequence>(1, g->hasZ(), g->hasM());
+                auto seq = std::make_unique<CoordinateSequence>(1, geom->hasZ(), geom->hasM());
                 seq->setAt(coord, 0);
                 point = gf->createPoint(std::move(seq));
             }
 
-            point->setSRID(g->getSRID());
+            point->setSRID(geom->getSRID());
             return point.release();
         });
     }
 
 
     double
-    GEOSProjectNormalized_r(GEOSContextHandle_t extHandle, const Geometry* g,
-                            const Geometry* p)
+    GEOSProjectNormalized_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g,
+                            const GEOSGeometry* p)
     {
         return execute(extHandle, -1, [&]() {
             const auto inputLine = convertToLineIfNeeded(extHandle, g);
 
             double length = inputLine->getLength();
-            double distance = GEOSProject_r(extHandle, inputLine.get(), p);
+            double distance = GEOSProject_r(extHandle, to_capi(inputLine.get()), p);
 
             if (distance == 0.0 && length == 0.0)
                 return 0.0;
@@ -5014,8 +5091,8 @@ extern "C" {
     }
 
 
-    Geometry*
-    GEOSInterpolateNormalized_r(GEOSContextHandle_t extHandle, const Geometry* g,
+    GEOSGeometry*
+    GEOSInterpolateNormalized_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g,
                                 double d)
     {
         double length;
@@ -5030,15 +5107,16 @@ extern "C" {
                                    const GEOSGeometry* g)
     {
         return execute(extHandle, [&]() {
+            const Geometry* geom = to_cpp(g);
             /* 1: extract points */
             std::vector<const Coordinate*> coords;
             geos::util::UniqueCoordinateArrayFilter filter(coords);
-            g->apply_ro(&filter);
+            geom->apply_ro(&filter);
 
             /* 2: for each point, create a geometry and put into a vector */
             std::vector<std::unique_ptr<Geometry>> points;
             points.reserve(coords.size());
-            const GeometryFactory* factory = g->getFactory();
+            const GeometryFactory* factory = geom->getFactory();
             for(std::vector<const Coordinate*>::iterator it = coords.begin(),
                     itE = coords.end();
                     it != itE; ++it) {
@@ -5048,7 +5126,7 @@ extern "C" {
 
             /* 3: create a multipoint */
             auto out = factory->createMultiPoint(std::move(points));
-            out->setSRID(g->getSRID());
+            out->setSRID(geom->getSRID());
             return out.release();
 
         });
@@ -5104,7 +5182,8 @@ extern "C" {
         // Now forw and back have the geoms we want to use to construct
         // our output GeometryCollections...
 
-        const GeometryFactory* factory = g1->getFactory();
+        const Geometry* geom1 = to_cpp(g1);
+        const GeometryFactory* factory = geom1->getFactory();
         std::size_t count;
 
         std::vector<std::unique_ptr<Geometry>> out1;
@@ -5136,8 +5215,8 @@ extern "C" {
             factory->createGeometryCollection(std::move(out))
         );
 
-        outg->setSRID(g1->getSRID());
-        return outg.release();
+        outg->setSRID(geom1->getSRID());
+        return to_capi(outg.release());
     }
 
     GEOSGeometry*
@@ -5145,14 +5224,14 @@ extern "C" {
                const GEOSGeometry* g2, double tolerance)
     {
         return execute(extHandle, [&]() {
-            geos::operation::overlay::snap::GeometrySnapper snapper(*g1);
-            std::unique_ptr<Geometry> ret = snapper.snapTo(*g2, tolerance);
-            ret->setSRID(g1->getSRID());
+            geos::operation::overlay::snap::GeometrySnapper snapper(*to_cpp(g1));
+            std::unique_ptr<Geometry> ret = snapper.snapTo(*to_cpp(g2), tolerance);
+            ret->setSRID(to_cpp(g1)->getSRID());
             return ret.release();
         });
     }
 
-    BufferParameters*
+    GEOSBufferParams*
     GEOSBufferParams_create_r(GEOSContextHandle_t extHandle)
     {
         return execute(extHandle, [&]() {
@@ -5161,10 +5240,10 @@ extern "C" {
     }
 
     void
-    GEOSBufferParams_destroy_r(GEOSContextHandle_t extHandle, BufferParameters* p)
+    GEOSBufferParams_destroy_r(GEOSContextHandle_t extHandle, GEOSBufferParams* p)
     {
         (void)extHandle;
-        delete p;
+        delete to_cpp(p);
     }
 
     int
@@ -5175,7 +5254,7 @@ extern "C" {
             if(style > BufferParameters::CAP_SQUARE) {
                 throw IllegalArgumentException("Invalid buffer endCap style");
             }
-            p->setEndCapStyle(static_cast<BufferParameters::EndCapStyle>(style));
+            to_cpp(p)->setEndCapStyle(static_cast<BufferParameters::EndCapStyle>(style));
             return 1;
         });
     }
@@ -5188,7 +5267,7 @@ extern "C" {
             if(style > BufferParameters::JOIN_BEVEL) {
                 throw IllegalArgumentException("Invalid buffer join style");
             }
-            p->setJoinStyle(static_cast<BufferParameters::JoinStyle>(style));
+            to_cpp(p)->setJoinStyle(static_cast<BufferParameters::JoinStyle>(style));
 
             return 1;
         });
@@ -5199,7 +5278,7 @@ extern "C" {
                                      GEOSBufferParams* p, double limit)
     {
         return execute(extHandle, 0, [&]() {
-            p->setMitreLimit(limit);
+            to_cpp(p)->setMitreLimit(limit);
             return 1;
         });
     }
@@ -5209,7 +5288,7 @@ extern "C" {
                                            GEOSBufferParams* p, int segs)
     {
         return execute(extHandle, 0, [&]() {
-            p->setQuadrantSegments(segs);
+            to_cpp(p)->setQuadrantSegments(segs);
             return 1;
         });
     }
@@ -5219,51 +5298,52 @@ extern "C" {
                                       GEOSBufferParams* p, int ss)
     {
         return execute(extHandle, 0, [&]() {
-            p->setSingleSided((ss != 0));
+            to_cpp(p)->setSingleSided((ss != 0));
             return 1;
         });
     }
 
-    Geometry*
-    GEOSBufferWithParams_r(GEOSContextHandle_t extHandle, const Geometry* g1, const BufferParameters* bp, double width)
+    GEOSGeometry*
+    GEOSBufferWithParams_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSBufferParams* bp, double width)
     {
         using geos::operation::buffer::BufferOp;
 
         return execute(extHandle, [&]() {
             const auto inputGeom = convertToLineIfNeeded(extHandle, g1);
 
-            BufferOp op(inputGeom, *bp);
+            BufferOp op(inputGeom, *to_cpp(bp));
             std::unique_ptr<Geometry> g3 = op.getResultGeometry(width);
-            g3->setSRID(g1->getSRID());
+            g3->setSRID(to_cpp(g1)->getSRID());
             return g3.release();
         });
     }
 
-    Geometry*
-    GEOSDelaunayTriangulation_r(GEOSContextHandle_t extHandle, const Geometry* g1, double tolerance, int onlyEdges)
+    GEOSGeometry*
+    GEOSDelaunayTriangulation_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, double tolerance, int onlyEdges)
     {
         using geos::triangulate::DelaunayTriangulationBuilder;
 
         return execute(extHandle, [&]() -> Geometry* {
+            const Geometry* geom = to_cpp(g1);
             DelaunayTriangulationBuilder builder;
             builder.setTolerance(tolerance);
-            builder.setSites(*g1);
+            builder.setSites(*geom);
 
             if(onlyEdges) {
-                Geometry* out = builder.getEdges(*g1->getFactory()).release();
-                out->setSRID(g1->getSRID());
+                Geometry* out = builder.getEdges(*geom->getFactory()).release();
+                out->setSRID(geom->getSRID());
                 return out;
             }
             else {
-                Geometry* out = builder.getTriangles(*g1->getFactory()).release();
-                out->setSRID(g1->getSRID());
+                Geometry* out = builder.getTriangles(*geom->getFactory()).release();
+                out->setSRID(geom->getSRID());
                 return out;
             }
         });
     }
 
-    Geometry*
-    GEOSConstrainedDelaunayTriangulation_r(GEOSContextHandle_t extHandle, const Geometry* g1)
+    GEOSGeometry*
+    GEOSConstrainedDelaunayTriangulation_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1)
     {
         using geos::triangulate::polygon::ConstrainedDelaunayTriangulator;
 
@@ -5274,29 +5354,30 @@ extern "C" {
         });
     }
 
-    Geometry*
-    GEOSVoronoiDiagram_r(GEOSContextHandle_t extHandle, const Geometry* g1, const Geometry* env, double tolerance,
+    GEOSGeometry*
+    GEOSVoronoiDiagram_r(GEOSContextHandle_t extHandle, const GEOSGeometry* g1, const GEOSGeometry* env, double tolerance,
                          int flags)
     {
         using geos::triangulate::VoronoiDiagramBuilder;
 
         return execute(extHandle, [&]() -> Geometry* {
+            const Geometry* geom = to_cpp(g1);
             VoronoiDiagramBuilder builder;
-            builder.setSites(*g1);
+            builder.setSites(*geom);
             builder.setTolerance(tolerance);
             builder.setOrdered(flags & GEOS_VORONOI_PRESERVE_ORDER);
             std::unique_ptr<Geometry> out;
             if(env) {
-                builder.setClipEnvelope(env->getEnvelopeInternal());
+                builder.setClipEnvelope(to_cpp(env)->getEnvelopeInternal());
             }
             if(flags & GEOS_VORONOI_ONLY_EDGES) {
-                out = builder.getDiagramEdges(*g1->getFactory());
+                out = builder.getDiagramEdges(*geom->getFactory());
             }
             else {
-                out = builder.getDiagram(*g1->getFactory());
+                out = builder.getDiagram(*geom->getFactory());
             }
 
-            out->setSRID(g1->getSRID());
+            out->setSRID(geom->getSRID());
             return out.release();
         });
     }
@@ -5325,9 +5406,9 @@ extern "C" {
 
     int
     GEOSCoverageIsValid_r(GEOSContextHandle_t extHandle,
-        const Geometry* input,
+        const GEOSGeometry* input,
         double gapWidth,
-        Geometry** invalidEdges)
+        GEOSGeometry** invalidEdges)
     {
         using geos::coverage::CoverageValidator;
 
@@ -5352,7 +5433,7 @@ extern "C" {
             bool hasInvalid = CoverageValidator::hasInvalidResult(invalid);
 
             if (invalidEdges) {
-                const GeometryFactory* gf = input->getFactory();
+                const GeometryFactory* gf = to_cpp(input)->getFactory();
                 for (auto& g : invalid) {
                     // Replace nullptr with 'MULTILINESTRING EMPTY'
                     if (g == nullptr) {
@@ -5361,16 +5442,16 @@ extern "C" {
                     }
                 }
                 auto r = gf->createGeometryCollection(std::move(invalid));
-                *invalidEdges = r.release();
+                *invalidEdges = to_capi(r.release());
             }
 
             return hasInvalid ? 0 : 1;
         });
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSCoverageSimplifyVW_r(GEOSContextHandle_t extHandle,
-        const Geometry* input,
+        const GEOSGeometry* input,
         double tolerance,
         int preserveBoundary) {
 
@@ -5395,7 +5476,7 @@ extern "C" {
             }
             else return nullptr;
 
-            const GeometryFactory* gf = input->getFactory();
+            const GeometryFactory* gf = to_cpp(input)->getFactory();
             return gf->createGeometryCollection(std::move(simple));
         });
     }
@@ -5508,7 +5589,7 @@ extern "C" {
         using geos::coverage::CoverageEdges;
 
         return execute(extHandle, [&]() -> Geometry* {
-            return CoverageEdges::GetEdges(input, edgetype).release();
+            return CoverageEdges::GetEdges(to_cpp(input), edgetype).release();
         });
     }
 
