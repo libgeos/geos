@@ -24,6 +24,7 @@
 #include <sstream>
 #include <string>
 #include <memory>
+#include <cstdint>
 
 namespace tut {
 //
@@ -990,5 +991,57 @@ void object::test<41>()
     }
 }
 
-} // namespace tut
 
+// Nested collections claiming far more children than are present must
+// fail with a parse error rather than pre-allocating a child vector
+// sized by the claimed count at every nesting level.
+template<>
+template<>
+void object::test<42>()
+{
+    set_test_name("nested GeometryCollection with inflated child counts");
+
+    std::string wkb;
+    auto appendU32 = [&wkb](std::uint32_t v) {
+        for(int i = 0; i < 4; i++) {
+            wkb.push_back(static_cast<char>((v >> (8 * i)) & 0xff));
+        }
+    };
+    // 99 nested GeometryCollections, each claiming 100000 children,
+    // padded so each count passes the remaining-input size check.
+    for(int depth = 0; depth < 99; depth++) {
+        wkb.push_back('\x01');
+        appendU32(7);      // GeometryCollection
+        appendU32(100000);
+    }
+    wkb.append(1024 * 1024, '\0');
+
+    geos::io::WKBReader reader;
+    ensure_THROW(reader.read(
+                     reinterpret_cast<const unsigned char*>(wkb.data()),
+                     wkb.size()),
+                 geos::io::ParseException);
+
+    // A valid collection larger than the reserve cap still parses.
+    std::string valid;
+    auto appendValidU32 = [&valid](std::uint32_t v) {
+        for(int i = 0; i < 4; i++) {
+            valid.push_back(static_cast<char>((v >> (8 * i)) & 0xff));
+        }
+    };
+    valid.push_back('\x01');
+    appendValidU32(7);
+    appendValidU32(2000);
+    for(int i = 0; i < 2000; i++) {
+        valid.push_back('\x01');
+        appendValidU32(1); // Point
+        double xy[2] = {static_cast<double>(i), static_cast<double>(i)};
+        valid.append(reinterpret_cast<const char*>(xy), sizeof(xy));
+    }
+    GeomPtr g(reader.read(
+                  reinterpret_cast<const unsigned char*>(valid.data()),
+                  valid.size()));
+    ensure_equals(g->getNumGeometries(), std::size_t(2000));
+}
+
+} // namespace tut
