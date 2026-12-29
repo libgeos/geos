@@ -120,7 +120,11 @@ void object::test<1>
         "POINT (10 10)",
         c,
         0);
-
+    doMinimumBoundingCircleTest(
+        "MULTIPOINT ((10 10), (10 10))",
+        "POINT (10 10)",
+        c,
+        0);
 }
 
 template<>

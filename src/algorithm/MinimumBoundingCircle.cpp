@@ -224,7 +224,7 @@ MinimumBoundingCircle::computeCirclePoints()
     cs->toVector(pts);
 
     // strip duplicate final point, if any
-    if(pts.front().equals2D(pts.back())) {
+    if (pts.size() > 1 && pts.front().equals2D(pts.back())) {
         pts.pop_back();
     }
 
