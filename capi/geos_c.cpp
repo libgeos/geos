@@ -17,63 +17,13 @@
 
 #include <geos/algorithm/CurveToLineParams.h>
 #include <geos/algorithm/LineToCurveParams.h>
-#include <geos/geom/prep/PreparedGeometryFactory.h>
-#include <geos/index/strtree/TemplateSTRtree.h>
-#include <geos/io/WKTReader.h>
-#include <geos/io/WKBReader.h>
+#include <geos/geom/CoordinateSequence.h>
 #include <geos/io/WKTWriter.h>
-#include <geos/io/WKBWriter.h>
-#include <geos/io/GeoJSONReader.h>
-#include <geos/io/GeoJSONWriter.h>
-#include <geos/operation/buffer/BufferParameters.h>
-#include <geos/operation/cluster/Clusters.h>
 #include <geos/util/Interrupt.h>
-
-#include <stdexcept>
-#include <new>
 
 #ifdef _MSC_VER
 #pragma warning(disable : 4099)
 #endif
-
-// Some extra magic to make type declarations in geos_c.h work -
-// for cross-checking of types in header.
-// NOTE: the below defines or struct definition must be kept in exact
-// sync between geos_c.cpp and geos_ts_c.cpp to avoid C++ One Definition Rule
-// violations.
-#define GEOSGeometry geos::geom::Geometry
-#define GEOSPreparedGeometry geos::geom::prep::PreparedGeometry
-#define GEOSClusterInfo geos::operation::cluster::Clusters
-#define GEOSCoordSequence geos::geom::CoordinateSequence
-#define GEOSCurveToLineParams geos::algorithm::CurveToLineParams
-#define GEOSBufferParams geos::operation::buffer::BufferParameters
-#define GEOSLineToCurveParams geos::algorithm::LineToCurveParams
-#define GEOSSTRtree geos::index::strtree::TemplateSTRtree<void*>
-#define GEOSWKTReader geos::io::WKTReader
-#define GEOSWKTWriter geos::io::WKTWriter
-#define GEOSWKBReader geos::io::WKBReader
-#define GEOSWKBWriter geos::io::WKBWriter
-#define GEOSGeoJSONReader geos::io::GeoJSONReader
-#define GEOSGeoJSONWriter geos::io::GeoJSONWriter
-
-// Implementation struct for the GEOSCoverageCleanParams object
-typedef struct {
-    double snappingDistance;
-    int    overlapMergeStrategy;
-    double gapMaximumWidth;
-} GEOSCoverageCleanParams;
-
-// Implementation struct for the GEOSMakeValidParams object
-typedef struct {
-    int method;
-    int keepCollapsed;
-} GEOSMakeValidParams;
-
-// Implementation struct for the GEOSisSimpleParams object
-typedef struct {
-    bool findAllLocations;
-    int boundaryNodeRule;
-} GEOSisSimpleParams;
 
 #include "geos_c.h"
 
@@ -92,22 +42,8 @@ typedef struct {
 #endif
 */
 
-// import the most frequently used definitions globally
-using geos::geom::Geometry;
-using geos::geom::LineString;
-using geos::geom::Polygon;
 using geos::geom::CoordinateSequence;
-using geos::geom::GeometryFactory;
-
-using geos::io::WKTReader;
 using geos::io::WKTWriter;
-using geos::io::WKBReader;
-using geos::io::WKBWriter;
-using geos::io::GeoJSONReader;
-using geos::io::GeoJSONWriter;
-
-
-typedef std::unique_ptr<Geometry> GeomPtr;
 
 //## GLOBALS ################################################
 
@@ -169,31 +105,31 @@ extern "C" {
     **
     */
     char
-    GEOSDisjoint(const Geometry* g1, const Geometry* g2)
+    GEOSDisjoint(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSDisjoint_r(handle, g1, g2);
     }
 
     char
-    GEOSTouches(const Geometry* g1, const Geometry* g2)
+    GEOSTouches(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSTouches_r(handle, g1, g2);
     }
 
     char
-    GEOSIntersects(const Geometry* g1, const Geometry* g2)
+    GEOSIntersects(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSIntersects_r(handle, g1, g2);
     }
 
     char
-    GEOSCrosses(const Geometry* g1, const Geometry* g2)
+    GEOSCrosses(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSCrosses_r(handle, g1, g2);
     }
 
     char
-    GEOSWithin(const Geometry* g1, const Geometry* g2)
+    GEOSWithin(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSWithin_r(handle, g1, g2);
     }
@@ -203,25 +139,25 @@ extern "C" {
 //         1 = true
 //         2 = error was trapped
     char
-    GEOSContains(const Geometry* g1, const Geometry* g2)
+    GEOSContains(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSContains_r(handle, g1, g2);
     }
 
     char
-    GEOSOverlaps(const Geometry* g1, const Geometry* g2)
+    GEOSOverlaps(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSOverlaps_r(handle, g1, g2);
     }
 
     char
-    GEOSCovers(const Geometry* g1, const Geometry* g2)
+    GEOSCovers(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSCovers_r(handle, g1, g2);
     }
 
     char
-    GEOSCoveredBy(const Geometry* g1, const Geometry* g2)
+    GEOSCoveredBy(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSCoveredBy_r(handle, g1, g2);
     }
@@ -229,7 +165,7 @@ extern "C" {
     GEOSCurveToLineParams*
     GEOSCurveToLineParams_create()
     {
-        return new geos::algorithm::CurveToLineParams;
+        return reinterpret_cast<GEOSCurveToLineParams*>(new geos::algorithm::CurveToLineParams);
     }
 
     int
@@ -247,7 +183,7 @@ extern "C" {
     void
     GEOSCurveToLineParams_destroy(GEOSCurveToLineParams* params)
     {
-        delete params;
+        delete reinterpret_cast<geos::algorithm::CurveToLineParams*>(params);
     }
 
     GEOSGeometry*
@@ -265,13 +201,13 @@ extern "C" {
     GEOSLineToCurveParams*
     GEOSLineToCurveParams_create()
     {
-        return new geos::algorithm::LineToCurveParams;
+        return reinterpret_cast<GEOSLineToCurveParams*>(new geos::algorithm::LineToCurveParams);
     }
 
     void
     GEOSLineToCurveParams_destroy(GEOSLineToCurveParams* params)
     {
-        delete params;
+        delete reinterpret_cast<geos::algorithm::LineToCurveParams*>(params);
     }
 
     int
@@ -297,7 +233,7 @@ extern "C" {
 //------------------------------------------------------------------
 
     char
-    GEOSRelatePattern(const Geometry* g1, const Geometry* g2, const char* imPattern)
+    GEOSRelatePattern(const GEOSGeometry* g1, const GEOSGeometry* g2, const char* imPattern)
     {
         return GEOSRelatePattern_r(handle, g1, g2, imPattern);
     }
@@ -309,13 +245,13 @@ extern "C" {
     }
 
     char*
-    GEOSRelate(const Geometry* g1, const Geometry* g2)
+    GEOSRelate(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSRelate_r(handle, g1, g2);
     }
 
     char*
-    GEOSRelateBoundaryNodeRule(const Geometry* g1, const Geometry* g2, int bnr)
+    GEOSRelateBoundaryNodeRule(const GEOSGeometry* g1, const GEOSGeometry* g2, int bnr)
     {
         return GEOSRelateBoundaryNodeRule_r(handle, g1, g2, bnr);
     }
@@ -327,20 +263,20 @@ extern "C" {
 
 
     char
-    GEOSisValid(const Geometry* g)
+    GEOSisValid(const GEOSGeometry* g)
     {
         return GEOSisValid_r(handle, g);
     }
 
     char*
-    GEOSisValidReason(const Geometry* g)
+    GEOSisValidReason(const GEOSGeometry* g)
     {
         return GEOSisValidReason_r(handle, g);
     }
 
     char
-    GEOSisValidDetail(const Geometry* g, int flags,
-                      char** reason, Geometry** location)
+    GEOSisValidDetail(const GEOSGeometry* g, int flags,
+                      char** reason, GEOSGeometry** location)
     {
         return GEOSisValidDetail_r(handle, g, flags, reason, location);
     }
@@ -350,115 +286,115 @@ extern "C" {
 //-----------------------------------------------------------------
 
     char
-    GEOSEquals(const Geometry* g1, const Geometry* g2)
+    GEOSEquals(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSEquals_r(handle, g1, g2);
     }
 
     char
-    GEOSEqualsExact(const Geometry* g1, const Geometry* g2, double tolerance)
+    GEOSEqualsExact(const GEOSGeometry* g1, const GEOSGeometry* g2, double tolerance)
     {
         return GEOSEqualsExact_r(handle, g1, g2, tolerance);
     }
 
     char
-    GEOSEqualsIdentical(const Geometry* g1, const Geometry* g2)
+    GEOSEqualsIdentical(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSEqualsIdentical_r(handle, g1, g2);
     }
 
     int
-    GEOSDistance(const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSDistance(const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return GEOSDistance_r(handle, g1, g2, dist);
     }
 
     char
-    GEOSDistanceWithin(const Geometry* g1, const Geometry* g2, double dist)
+    GEOSDistanceWithin(const GEOSGeometry* g1, const GEOSGeometry* g2, double dist)
     {
         return GEOSDistanceWithin_r(handle, g1, g2, dist);
     }
 
     int
-    GEOSDistanceIndexed(const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSDistanceIndexed(const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return GEOSDistanceIndexed_r(handle, g1, g2, dist);
     }
 
     int
-    GEOSHausdorffDistance(const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSHausdorffDistance(const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return GEOSHausdorffDistance_r(handle, g1, g2, dist);
     }
 
     int
-    GEOSHausdorffDistanceWithPoints(const Geometry* g1, const Geometry* g2, double* dist, double* p1x, double* p1y, double* p2x, double* p2y)
+    GEOSHausdorffDistanceWithPoints(const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist, double* p1x, double* p1y, double* p2x, double* p2y)
     {
         return GEOSHausdorffDistanceWithPoints_r(handle, g1, g2, dist, p1x, p1y, p2x, p2y);
     }
 
     int
-    GEOSHausdorffDistanceDensify(const Geometry* g1, const Geometry* g2, double densifyFrac, double* dist)
+    GEOSHausdorffDistanceDensify(const GEOSGeometry* g1, const GEOSGeometry* g2, double densifyFrac, double* dist)
     {
         return GEOSHausdorffDistanceDensify_r(handle, g1, g2, densifyFrac, dist);
     }
 
     int
-    GEOSHausdorffDistanceDensifyWithPoints(const Geometry* g1, const Geometry* g2, double densifyFrac, double* dist, double* p1x, double* p1y, double* p2x, double* p2y)
+    GEOSHausdorffDistanceDensifyWithPoints(const GEOSGeometry* g1, const GEOSGeometry* g2, double densifyFrac, double* dist, double* p1x, double* p1y, double* p2x, double* p2y)
     {
         return GEOSHausdorffDistanceDensifyWithPoints_r(handle, g1, g2, densifyFrac, dist, p1x, p1y, p2x, p2y);
     }
 
     int
-    GEOSDirectedHausdorffDistance(const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSDirectedHausdorffDistance(const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return GEOSDirectedHausdorffDistance_r(handle, g1, g2, dist);
     }
 
     int
-    GEOSDirectedHausdorffDistanceWithPoints(const Geometry* g1, const Geometry* g2, double* dist, double* p1x, double* p1y, double* p2x, double* p2y)
+    GEOSDirectedHausdorffDistanceWithPoints(const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist, double* p1x, double* p1y, double* p2x, double* p2y)
     {
         return GEOSDirectedHausdorffDistanceWithPoints_r(handle, g1, g2, dist, p1x, p1y, p2x, p2y);
     }
 
     int
-    GEOSDirectedHausdorffDistanceWithin(const Geometry* g1, const Geometry* g2, double maxDistance)
+    GEOSDirectedHausdorffDistanceWithin(const GEOSGeometry* g1, const GEOSGeometry* g2, double maxDistance)
     {
         return GEOSDirectedHausdorffDistanceWithin_r(handle, g1, g2, maxDistance);
     }
 
     int
-    GEOSSymmetricHausdorffDistance(const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSSymmetricHausdorffDistance(const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return GEOSSymmetricHausdorffDistance_r(handle, g1, g2, dist);
     }
 
     int
-    GEOSFrechetDistance(const Geometry* g1, const Geometry* g2, double* dist)
+    GEOSFrechetDistance(const GEOSGeometry* g1, const GEOSGeometry* g2, double* dist)
     {
         return GEOSFrechetDistance_r(handle, g1, g2, dist);
     }
 
     int
-    GEOSFrechetDistanceDensify(const Geometry* g1, const Geometry* g2, double densifyFrac, double* dist)
+    GEOSFrechetDistanceDensify(const GEOSGeometry* g1, const GEOSGeometry* g2, double densifyFrac, double* dist)
     {
         return GEOSFrechetDistanceDensify_r(handle, g1, g2, densifyFrac, dist);
     }
 
     int
-    GEOSArea(const Geometry* g, double* area)
+    GEOSArea(const GEOSGeometry* g, double* area)
     {
         return GEOSArea_r(handle, g, area);
     }
 
     int
-    GEOSLength(const Geometry* g, double* length)
+    GEOSLength(const GEOSGeometry* g, double* length)
     {
         return GEOSLength_r(handle, g, length);
     }
 
-    CoordinateSequence*
-    GEOSNearestPoints(const Geometry* g1, const Geometry* g2)
+    GEOSCoordSequence*
+    GEOSNearestPoints(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSNearestPoints_r(handle, g1, g2);
     }
@@ -518,26 +454,26 @@ extern "C" {
         GEOSClusterInfo_destroy_r(handle, info);
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeomFromWKT(const char* wkt)
     {
         return GEOSGeomFromWKT_r(handle, wkt);
     }
 
     char*
-    GEOSGeomToWKT(const Geometry* g)
+    GEOSGeomToWKT(const GEOSGeometry* g)
     {
         return GEOSGeomToWKT_r(handle, g);
     }
 
 // Remember to free the result!
     unsigned char*
-    GEOSGeomToWKB_buf(const Geometry* g, std::size_t* size)
+    GEOSGeomToWKB_buf(const GEOSGeometry* g, std::size_t* size)
     {
         return GEOSGeomToWKB_buf_r(handle, g, size);
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeomFromWKB_buf(const unsigned char* wkb, std::size_t size)
     {
         return GEOSGeomFromWKB_buf_r(handle, wkb, size);
@@ -546,31 +482,31 @@ extern "C" {
     /* Read/write wkb hex values.  Returned geometries are
        owned by the caller.*/
     unsigned char*
-    GEOSGeomToHEX_buf(const Geometry* g, std::size_t* size)
+    GEOSGeomToHEX_buf(const GEOSGeometry* g, std::size_t* size)
     {
         return GEOSGeomToHEX_buf_r(handle, g, size);
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeomFromHEX_buf(const unsigned char* hex, std::size_t size)
     {
         return GEOSGeomFromHEX_buf_r(handle, hex, size);
     }
 
     char
-    GEOSisEmpty(const Geometry* g)
+    GEOSisEmpty(const GEOSGeometry* g)
     {
         return GEOSisEmpty_r(handle, g);
     }
 
     char
-    GEOSisSimple(const Geometry* g)
+    GEOSisSimple(const GEOSGeometry* g)
     {
         return GEOSisSimple_r(handle, g);
     }
 
     char
-    GEOSisSimpleDetail(const Geometry* g, int returnAllPoints, Geometry** result)
+    GEOSisSimpleDetail(const GEOSGeometry* g, int returnAllPoints, GEOSGeometry** result)
     {
         return GEOSisSimpleDetail_r(handle, g, returnAllPoints, result);
     }
@@ -600,13 +536,13 @@ extern "C" {
     }
 
     char
-    GEOSisSimpleWithParams(const Geometry *g, const GEOSisSimpleParams* params, Geometry** result)
+    GEOSisSimpleWithParams(const GEOSGeometry *g, const GEOSisSimpleParams* params, GEOSGeometry** result)
     {
         return GEOSisSimpleWithParams_r(handle, g, params, result);
     }
 
     char
-    GEOSisRing(const Geometry* g)
+    GEOSisRing(const GEOSGeometry* g)
     {
         return GEOSisRing_r(handle, g);
     }
@@ -615,14 +551,14 @@ extern "C" {
 
 //free the result of this
     char*
-    GEOSGeomType(const Geometry* g)
+    GEOSGeomType(const GEOSGeometry* g)
     {
         return GEOSGeomType_r(handle, g);
     }
 
 // Return postgis geometry type index
     int
-    GEOSGeomTypeId(const Geometry* g)
+    GEOSGeomTypeId(const GEOSGeometry* g)
     {
         return GEOSGeomTypeId_r(handle, g);
     }
@@ -634,69 +570,69 @@ extern "C" {
 // GEOS functions that return geometries
 //-------------------------------------------------------------------
 
-    Geometry*
-    GEOSEnvelope(const Geometry* g)
+    GEOSGeometry*
+    GEOSEnvelope(const GEOSGeometry* g)
     {
         return GEOSEnvelope_r(handle, g);
     }
 
-    Geometry*
-    GEOSIntersection(const Geometry* g1, const Geometry* g2)
+    GEOSGeometry*
+    GEOSIntersection(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSIntersection_r(handle, g1, g2);
     }
 
-    Geometry*
-    GEOSIntersectionPrec(const Geometry* g1, const Geometry* g2, double gridSize)
+    GEOSGeometry*
+    GEOSIntersectionPrec(const GEOSGeometry* g1, const GEOSGeometry* g2, double gridSize)
     {
         return GEOSIntersectionPrec_r(handle, g1, g2, gridSize);
     }
 
-    Geometry*
-    GEOSBuffer(const Geometry* g, double width, int quadrantsegments)
+    GEOSGeometry*
+    GEOSBuffer(const GEOSGeometry* g, double width, int quadrantsegments)
     {
         return GEOSBuffer_r(handle, g, width, quadrantsegments);
     }
 
-    Geometry*
-    GEOSBufferWithStyle(const Geometry* g, double width, int quadsegs,
+    GEOSGeometry*
+    GEOSBufferWithStyle(const GEOSGeometry* g, double width, int quadsegs,
                         int endCapStyle, int joinStyle, double mitreLimit)
     {
         return GEOSBufferWithStyle_r(handle, g, width, quadsegs, endCapStyle,
                                      joinStyle, mitreLimit);
     }
 
-    Geometry*
-    GEOSDensify(const Geometry* g, double tolerance)
+    GEOSGeometry*
+    GEOSDensify(const GEOSGeometry* g, double tolerance)
     {
         return GEOSDensify_r(handle, g, tolerance);
     }
 
 
-    Geometry*
-    GEOSSingleSidedBuffer(const Geometry* g, double width, int quadsegs,
+    GEOSGeometry*
+    GEOSSingleSidedBuffer(const GEOSGeometry* g, double width, int quadsegs,
                           int joinStyle, double mitreLimit, int leftSide)
     {
         return GEOSSingleSidedBuffer_r(handle, g, width, quadsegs,
                                        joinStyle, mitreLimit, leftSide);
     }
 
-    Geometry*
-    GEOSOffsetCurve(const Geometry* g, double width, int quadsegs,
+    GEOSGeometry*
+    GEOSOffsetCurve(const GEOSGeometry* g, double width, int quadsegs,
                     int joinStyle, double mitreLimit)
     {
         return GEOSOffsetCurve_r(handle, g, width, quadsegs,
                                  joinStyle, mitreLimit);
     }
 
-    Geometry*
-    GEOSConvexHull(const Geometry* g)
+    GEOSGeometry*
+    GEOSConvexHull(const GEOSGeometry* g)
     {
         return GEOSConvexHull_r(handle, g);
     }
 
-    Geometry*
-    GEOSConcaveHull(const Geometry* g,
+    GEOSGeometry*
+    GEOSConcaveHull(const GEOSGeometry* g,
                     double ratio,
                     unsigned int allowHoles)
 
@@ -704,8 +640,8 @@ extern "C" {
         return GEOSConcaveHull_r(handle, g, ratio, allowHoles);
     }
 
-    Geometry*
-    GEOSConcaveHullByLength(const Geometry* g,
+    GEOSGeometry*
+    GEOSConcaveHullByLength(const GEOSGeometry* g,
                     double length,
                     unsigned int allowHoles)
 
@@ -713,16 +649,16 @@ extern "C" {
         return GEOSConcaveHullByLength_r(handle, g, length, allowHoles);
     }
 
-    Geometry*
-    GEOSPolygonHullSimplify(const Geometry* g,
+    GEOSGeometry*
+    GEOSPolygonHullSimplify(const GEOSGeometry* g,
                             unsigned int isOuter,
                             double vertexNumFraction)
     {
         return GEOSPolygonHullSimplify_r(handle, g, isOuter, vertexNumFraction);
     }
 
-    Geometry*
-    GEOSPolygonHullSimplifyMode(const Geometry* g,
+    GEOSGeometry*
+    GEOSPolygonHullSimplifyMode(const GEOSGeometry* g,
                             unsigned int isOuter,
                             unsigned int parameterMode,
                             double parameter)
@@ -730,8 +666,8 @@ extern "C" {
         return GEOSPolygonHullSimplifyMode_r(handle, g, isOuter, parameterMode, parameter);
     }
 
-    Geometry*
-    GEOSConcaveHullOfPolygons(const Geometry* g,
+    GEOSGeometry*
+    GEOSConcaveHullOfPolygons(const GEOSGeometry* g,
         double lengthRatio,
         unsigned int isTight,
         unsigned int isHolesAllowed)
@@ -740,160 +676,160 @@ extern "C" {
             g, lengthRatio, isTight, isHolesAllowed);
     }
 
-    Geometry*
-    GEOSMinimumRotatedRectangle(const Geometry* g)
+    GEOSGeometry*
+    GEOSMinimumRotatedRectangle(const GEOSGeometry* g)
     {
         return GEOSMinimumRotatedRectangle_r(handle, g);
     }
 
-    Geometry*
-    GEOSMaximumInscribedCircle(const Geometry* g, double tolerance)
+    GEOSGeometry*
+    GEOSMaximumInscribedCircle(const GEOSGeometry* g, double tolerance)
     {
         return GEOSMaximumInscribedCircle_r(handle, g, tolerance);
     }
 
-    Geometry*
-    GEOSLargestEmptyCircle(const Geometry* g, const Geometry* boundary, double tolerance)
+    GEOSGeometry*
+    GEOSLargestEmptyCircle(const GEOSGeometry* g, const GEOSGeometry* boundary, double tolerance)
     {
         return GEOSLargestEmptyCircle_r(handle, g, boundary, tolerance);
     }
 
-    Geometry*
-    GEOSMinimumWidth(const Geometry* g)
+    GEOSGeometry*
+    GEOSMinimumWidth(const GEOSGeometry* g)
     {
         return GEOSMinimumWidth_r(handle, g);
     }
 
-    Geometry*
-    GEOSMinimumClearanceLine(const Geometry* g)
+    GEOSGeometry*
+    GEOSMinimumClearanceLine(const GEOSGeometry* g)
     {
         return GEOSMinimumClearanceLine_r(handle, g);
     }
 
     int
-    GEOSMinimumClearance(const Geometry* g, double* d)
+    GEOSMinimumClearance(const GEOSGeometry* g, double* d)
     {
         return GEOSMinimumClearance_r(handle, g, d);
     }
 
-    Geometry*
-    GEOSDifference(const Geometry* g1, const Geometry* g2)
+    GEOSGeometry*
+    GEOSDifference(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSDifference_r(handle, g1, g2);
     }
 
-    Geometry*
-    GEOSDifferencePrec(const Geometry* g1, const Geometry* g2, double gridSize)
+    GEOSGeometry*
+    GEOSDifferencePrec(const GEOSGeometry* g1, const GEOSGeometry* g2, double gridSize)
     {
         return GEOSDifferencePrec_r(handle, g1, g2, gridSize);
     }
 
-    Geometry*
-    GEOSBoundary(const Geometry* g)
+    GEOSGeometry*
+    GEOSBoundary(const GEOSGeometry* g)
     {
         return GEOSBoundary_r(handle, g);
     }
 
-    Geometry*
-    GEOSSymDifference(const Geometry* g1, const Geometry* g2)
+    GEOSGeometry*
+    GEOSSymDifference(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSSymDifference_r(handle, g1, g2);
     }
 
-    Geometry*
-    GEOSSymDifferencePrec(const Geometry* g1, const Geometry* g2, double gridSize)
+    GEOSGeometry*
+    GEOSSymDifferencePrec(const GEOSGeometry* g1, const GEOSGeometry* g2, double gridSize)
     {
         return GEOSSymDifferencePrec_r(handle, g1, g2, gridSize);
     }
 
-    Geometry*
-    GEOSUnion(const Geometry* g1, const Geometry* g2)
+    GEOSGeometry*
+    GEOSUnion(const GEOSGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSUnion_r(handle, g1, g2);
     }
 
-    Geometry*
-    GEOSUnionPrec(const Geometry* g1, const Geometry* g2, double gridSize)
+    GEOSGeometry*
+    GEOSUnionPrec(const GEOSGeometry* g1, const GEOSGeometry* g2, double gridSize)
     {
         return GEOSUnionPrec_r(handle, g1, g2, gridSize);
     }
 
-    Geometry*
-    GEOSUnaryUnion(const Geometry* g)
+    GEOSGeometry*
+    GEOSUnaryUnion(const GEOSGeometry* g)
     {
         return GEOSUnaryUnion_r(handle, g);
     }
 
-    Geometry*
-    GEOSUnaryUnionPrec(const Geometry* g, double gridSize)
+    GEOSGeometry*
+    GEOSUnaryUnionPrec(const GEOSGeometry* g, double gridSize)
     {
         return GEOSUnaryUnionPrec_r(handle, g, gridSize);
     }
 
-    Geometry*
-    GEOSCoverageUnion(const Geometry* g)
+    GEOSGeometry*
+    GEOSCoverageUnion(const GEOSGeometry* g)
     {
         return GEOSCoverageUnion_r(handle, g);
     }
 
-    Geometry*
-    GEOSDisjointSubsetUnion(const Geometry* g)
+    GEOSGeometry*
+    GEOSDisjointSubsetUnion(const GEOSGeometry* g)
     {
         return GEOSDisjointSubsetUnion_r(handle, g);
     }
 
-    Geometry*
-    GEOSNode(const Geometry* g)
+    GEOSGeometry*
+    GEOSNode(const GEOSGeometry* g)
     {
         return GEOSNode_r(handle, g);
     }
 
-    Geometry*
-    GEOSSplit(const Geometry* g, const Geometry* edge)
+    GEOSGeometry*
+    GEOSSplit(const GEOSGeometry* g, const GEOSGeometry* edge)
     {
         return GEOSSplit_r(handle, g, edge);
     }
 
-    Geometry*
-    GEOSUnionCascaded(const Geometry* g)
+    GEOSGeometry*
+    GEOSUnionCascaded(const GEOSGeometry* g)
     {
         return GEOSUnionCascaded_r(handle, g);
     }
 
-    Geometry*
-    GEOSPointOnSurface(const Geometry* g)
+    GEOSGeometry*
+    GEOSPointOnSurface(const GEOSGeometry* g)
     {
         return GEOSPointOnSurface_r(handle, g);
     }
 
 
-    Geometry*
-    GEOSClipByRect(const Geometry* g, double xmin, double ymin, double xmax, double ymax)
+    GEOSGeometry*
+    GEOSClipByRect(const GEOSGeometry* g, double xmin, double ymin, double xmax, double ymax)
     {
         return GEOSClipByRect_r(handle, g, xmin, ymin, xmax, ymax);
     }
 
-    Geometry*
-    GEOSSubdivideByGrid(const Geometry* g, double xmin, double ymin, double xmax, double ymax,
+    GEOSGeometry*
+    GEOSSubdivideByGrid(const GEOSGeometry* g, double xmin, double ymin, double xmax, double ymax,
                         unsigned nx, unsigned ny, int include_exterior)
     {
         return GEOSSubdivideByGrid_r(handle, g, xmin, ymin, xmax, ymax, nx, ny, include_exterior);
     }
 
     int
-    GEOSGridIntersectionFractions(const Geometry* g, double xmin, double ymin, double xmax, double ymax,
+    GEOSGridIntersectionFractions(const GEOSGeometry* g, double xmin, double ymin, double xmax, double ymax,
                                   unsigned nx, unsigned ny, float* buf)
     {
         return GEOSGridIntersectionFractions_r(handle, g, xmin, ymin, xmax, ymax, nx, ny, buf);
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_transformXY(const GEOSGeometry* g, GEOSTransformXYCallback callback, void* userdata) {
         return GEOSGeom_transformXY_r(handle, g, callback, userdata);
     }
 
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_transformXYZ(const GEOSGeometry* g, GEOSTransformXYZCallback callback, void* userdata) {
         return GEOSGeom_transformXYZ_r(handle, g, callback, userdata);
     }
@@ -905,14 +841,14 @@ extern "C" {
 
 
     void
-    GEOSGeom_destroy(Geometry* a)
+    GEOSGeom_destroy(GEOSGeometry* a)
     {
         return GEOSGeom_destroy_r(handle, a);
     }
 
 
     int
-    GEOSGetNumCoordinates(const Geometry* g)
+    GEOSGetNumCoordinates(const GEOSGeometry* g)
     {
         return GEOSGetNumCoordinates_r(handle, g);
     }
@@ -922,19 +858,19 @@ extern "C" {
      * Converts Geometry to normal form (or canonical form).
      */
     int
-    GEOSNormalize(Geometry* g)
+    GEOSNormalize(GEOSGeometry* g)
     {
         return GEOSNormalize_r(handle, g);
     }
 
     int
-    GEOSOrientPolygons(Geometry* g, int exteriorCW)
+    GEOSOrientPolygons(GEOSGeometry* g, int exteriorCW)
     {
         return GEOSOrientPolygons_r(handle, g, exteriorCW);
     }
 
     int
-    GEOSGetNumInteriorRings(const Geometry* g)
+    GEOSGetNumInteriorRings(const GEOSGeometry* g)
     {
         return GEOSGetNumInteriorRings_r(handle, g);
     }
@@ -942,7 +878,7 @@ extern "C" {
 
 // returns -1 on error and 1 for non-multi geometries
     int
-    GEOSGetNumGeometries(const Geometry* g)
+    GEOSGetNumGeometries(const GEOSGeometry* g)
     {
         return GEOSGetNumGeometries_r(handle, g);
     }
@@ -952,20 +888,20 @@ extern "C" {
      * Call only on GEOMETRYCOLLECTION or MULTI*.
      * Return a pointer to the internal Geometry.
      */
-    const Geometry*
-    GEOSGetGeometryN(const Geometry* g, int n)
+    const GEOSGeometry*
+    GEOSGetGeometryN(const GEOSGeometry* g, int n)
     {
         return GEOSGetGeometryN_r(handle, g, n);
     }
 
     int
-    GEOSGetNumCurves(const Geometry* g)
+    GEOSGetNumCurves(const GEOSGeometry* g)
     {
         return GEOSGetNumCurves_r(handle, g);
     }
 
-    const Geometry*
-    GEOSGetCurveN(const Geometry* g, int n)
+    const GEOSGeometry*
+    GEOSGetCurveN(const GEOSGeometry* g, int n)
     {
         return GEOSGetCurveN_r(handle, g, n);
     }
@@ -974,8 +910,8 @@ extern "C" {
      * Call only on LINESTRING
      * Returns NULL on exception
      */
-    Geometry*
-    GEOSGeomGetPointN(const Geometry* g, int n)
+    GEOSGeometry*
+    GEOSGeomGetPointN(const GEOSGeometry* g, int n)
     {
         return GEOSGeomGetPointN_r(handle, g, n);
     }
@@ -983,8 +919,8 @@ extern "C" {
     /*
      * Call only on LINESTRING
      */
-    Geometry*
-    GEOSGeomGetStartPoint(const Geometry* g)
+    GEOSGeometry*
+    GEOSGeomGetStartPoint(const GEOSGeometry* g)
     {
         return GEOSGeomGetStartPoint_r(handle, g);
     }
@@ -992,8 +928,8 @@ extern "C" {
     /*
      * Call only on LINESTRING
      */
-    Geometry*
-    GEOSGeomGetEndPoint(const Geometry* g)
+    GEOSGeometry*
+    GEOSGeomGetEndPoint(const GEOSGeometry* g)
     {
         return GEOSGeomGetEndPoint_r(handle, g);
     }
@@ -1003,7 +939,7 @@ extern "C" {
      * return 2 on exception, 1 on true, 0 on false
      */
     char
-    GEOSisClosed(const Geometry* g)
+    GEOSisClosed(const GEOSGeometry* g)
     {
         return GEOSisClosed_r(handle, g);
     }
@@ -1013,7 +949,7 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetLength(const Geometry* g, double* length)
+    GEOSGeomGetLength(const GEOSGeometry* g, double* length)
     {
         return GEOSGeomGetLength_r(handle, g, length);
     }
@@ -1023,7 +959,7 @@ extern "C" {
      * returns -1 on exception
      */
     int
-    GEOSGeomGetNumPoints(const Geometry* g)
+    GEOSGeomGetNumPoints(const GEOSGeometry* g)
     {
         return GEOSGeomGetNumPoints_r(handle, g);
     }
@@ -1033,7 +969,7 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetX(const Geometry* g, double* x)
+    GEOSGeomGetX(const GEOSGeometry* g, double* x)
     {
         return GEOSGeomGetX_r(handle, g, x);
     }
@@ -1043,7 +979,7 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetY(const Geometry* g, double* y)
+    GEOSGeomGetY(const GEOSGeometry* g, double* y)
     {
         return GEOSGeomGetY_r(handle, g, y);
     }
@@ -1053,7 +989,7 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetZ(const Geometry* g1, double* z)
+    GEOSGeomGetZ(const GEOSGeometry* g1, double* z)
     {
         return GEOSGeomGetZ_r(handle, g1, z);
     }
@@ -1063,7 +999,7 @@ extern "C" {
      * returns 0 on exception, otherwise 1
      */
     int
-    GEOSGeomGetM(const Geometry* g1, double* m)
+    GEOSGeomGetM(const GEOSGeometry* g1, double* m)
     {
         return GEOSGeomGetM_r(handle, g1, m);
     }
@@ -1072,8 +1008,8 @@ extern "C" {
      * Call only on polygon
      * Return a copy of the internal Geometry.
      */
-    const Geometry*
-    GEOSGetExteriorRing(const Geometry* g)
+    const GEOSGeometry*
+    GEOSGetExteriorRing(const GEOSGeometry* g)
     {
         return GEOSGetExteriorRing_r(handle, g);
     }
@@ -1082,14 +1018,14 @@ extern "C" {
      * Call only on polygon
      * Return a pointer to internal storage, do not destroy it.
      */
-    const Geometry*
-    GEOSGetInteriorRingN(const Geometry* g, int n)
+    const GEOSGeometry*
+    GEOSGetInteriorRingN(const GEOSGeometry* g, int n)
     {
         return GEOSGetInteriorRingN_r(handle, g, n);
     }
 
-    Geometry*
-    GEOSGetCentroid(const Geometry* g)
+    GEOSGeometry*
+    GEOSGetCentroid(const GEOSGeometry* g)
     {
         return GEOSGetCentroid_r(handle, g);
     }
@@ -1101,38 +1037,38 @@ extern "C" {
         return GEOSHilbertCode_r(handle, geom, extent, level, code);
     }
 
-    Geometry*
-    GEOSMinimumBoundingCircle(const Geometry* g, double* radius, Geometry** center)
+    GEOSGeometry*
+    GEOSMinimumBoundingCircle(const GEOSGeometry* g, double* radius, GEOSGeometry** center)
     {
         return GEOSMinimumBoundingCircle_r(handle, g, radius, center);
     }
 
-    Geometry*
-    GEOSGeom_createCollection(int type, Geometry** geoms, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSGeom_createCollection(int type, GEOSGeometry** geoms, unsigned int ngeoms)
     {
         return GEOSGeom_createCollection_r(handle, type, geoms, ngeoms);
     }
 
-    Geometry**
-    GEOSGeom_releaseCollection(Geometry* collection, unsigned int * ngeoms)
+    GEOSGeometry**
+    GEOSGeom_releaseCollection(GEOSGeometry* collection, unsigned int * ngeoms)
     {
         return GEOSGeom_releaseCollection_r(handle, collection, ngeoms);
     }
 
-    Geometry*
-    GEOSPolygonize(const Geometry* const* g, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSPolygonize(const GEOSGeometry* const* g, unsigned int ngeoms)
     {
         return GEOSPolygonize_r(handle, g, ngeoms);
     }
 
-    Geometry*
-    GEOSPolygonize_valid(const Geometry* const* g, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSPolygonize_valid(const GEOSGeometry* const* g, unsigned int ngeoms)
     {
         return GEOSPolygonize_valid_r(handle, g, ngeoms);
     }
 
-    Geometry*
-    GEOSPolygonizer_getCutEdges(const Geometry* const* g, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSPolygonizer_getCutEdges(const GEOSGeometry* const* g, unsigned int ngeoms)
     {
         return GEOSPolygonizer_getCutEdges_r(handle, g, ngeoms);
     }
@@ -1144,14 +1080,14 @@ extern "C" {
         return GEOSPolygonize_full_r(handle, input, cuts, dangles, invalid);
     }
 
-    Geometry*
-    GEOSBuildArea(const Geometry* g)
+    GEOSGeometry*
+    GEOSBuildArea(const GEOSGeometry* g)
     {
         return GEOSBuildArea_r(handle, g);
     }
 
-    Geometry*
-    GEOSMakeValid(const Geometry* g)
+    GEOSGeometry*
+    GEOSMakeValid(const GEOSGeometry* g)
     {
         return GEOSMakeValid_r(handle, g);
     }
@@ -1184,9 +1120,9 @@ extern "C" {
         return GEOSMakeValidParams_setKeepCollapsed_r(handle, p, keepCollapsed);
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSMakeValidWithParams(
-        const Geometry* g,
+        const GEOSGeometry* g,
         const GEOSMakeValidParams* params)
     {
         return GEOSMakeValidWithParams_r(handle, g, params);
@@ -1255,76 +1191,76 @@ extern "C" {
             handle, input, edgetype);
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSRemoveRepeatedPoints(
-        const Geometry* g,
+        const GEOSGeometry* g,
         double tolerance)
     {
         return GEOSRemoveRepeatedPoints_r(handle, g, tolerance);
     }
 
-    Geometry*
-    GEOSLineMerge(const Geometry* g)
+    GEOSGeometry*
+    GEOSLineMerge(const GEOSGeometry* g)
     {
         return GEOSLineMerge_r(handle, g);
     }
 
     std::size_t*
-    GEOSMinimumSpanningTree(const Geometry* const* geoms, unsigned int ngeoms)
+    GEOSMinimumSpanningTree(const GEOSGeometry* const* geoms, unsigned int ngeoms)
     {
         return GEOSMinimumSpanningTree_r(handle, geoms, ngeoms);
     }
 
-    Geometry*
-    GEOSLineMergeDirected(const Geometry* g)
+    GEOSGeometry*
+    GEOSLineMergeDirected(const GEOSGeometry* g)
     {
         return GEOSLineMergeDirected_r(handle, g);
     }
 
-    Geometry*
-    GEOSLineSubstring(const Geometry* g, double start_fraction, double end_fraction)
+    GEOSGeometry*
+    GEOSLineSubstring(const GEOSGeometry* g, double start_fraction, double end_fraction)
     {
         return GEOSLineSubstring_r(handle, g, start_fraction, end_fraction);
     }
 
-    Geometry*
-    GEOSReverse(const Geometry* g)
+    GEOSGeometry*
+    GEOSReverse(const GEOSGeometry* g)
     {
         return GEOSReverse_r(handle, g);
     }
 
     int
-    GEOSGetSRID(const Geometry* g)
+    GEOSGetSRID(const GEOSGeometry* g)
     {
         return GEOSGetSRID_r(handle, g);
     }
 
     void
-    GEOSSetSRID(Geometry* g, int srid)
+    GEOSSetSRID(GEOSGeometry* g, int srid)
     {
         return GEOSSetSRID_r(handle, g, srid);
     }
 
     void*
-    GEOSGeom_getUserData(const Geometry* g)
+    GEOSGeom_getUserData(const GEOSGeometry* g)
     {
         return GEOSGeom_getUserData_r(handle, g);
     }
 
     void
-    GEOSGeom_setUserData(Geometry* g, void* userData)
+    GEOSGeom_setUserData(GEOSGeometry* g, void* userData)
     {
         return GEOSGeom_setUserData_r(handle, g, userData);
     }
 
     char
-    GEOSHasZ(const Geometry* g)
+    GEOSHasZ(const GEOSGeometry* g)
     {
         return GEOSHasZ_r(handle, g);
     }
 
     char
-    GEOSHasM(const Geometry* g)
+    GEOSHasM(const GEOSGeometry* g)
     {
         return GEOSHasM_r(handle, g);
     }
@@ -1353,224 +1289,224 @@ extern "C" {
         return GEOS_setWKBByteOrder_r(handle, byteOrder);
     }
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSCoordSeq_create(unsigned int size, unsigned int dims)
     {
         return GEOSCoordSeq_create_r(handle, size, dims);
     }
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSCoordSeq_createWithDimensions(unsigned int size, int hasZ, int hasM)
     {
         return GEOSCoordSeq_createWithDimensions_r(handle, size, hasZ, hasM);
     }
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSCoordSeq_copyFromBuffer(const double* buf, unsigned int size, int hasZ, int hasM)
     {
         return GEOSCoordSeq_copyFromBuffer_r(handle, buf, size, hasZ, hasM);
     }
 
     int
-    GEOSCoordSeq_copyToBuffer(const CoordinateSequence* s, double* buf, int hasZ, int hasM)
+    GEOSCoordSeq_copyToBuffer(const GEOSCoordSequence* s, double* buf, int hasZ, int hasM)
     {
         return GEOSCoordSeq_copyToBuffer_r(handle, s, buf, hasZ, hasM);
     }
 
-    CoordinateSequence*
+    GEOSCoordSequence*
     GEOSCoordSeq_copyFromArrays(const double* x, const double* y, const double* z, const double* m, unsigned int size)
     {
         return GEOSCoordSeq_copyFromArrays_r(handle, x, y, z, m, size);
     }
 
     int
-    GEOSCoordSeq_copyToArrays(const CoordinateSequence* s, double* x, double* y, double* z, double* m)
+    GEOSCoordSeq_copyToArrays(const GEOSCoordSequence* s, double* x, double* y, double* z, double* m)
     {
         return GEOSCoordSeq_copyToArrays_r(handle, s, x, y, z, m);
     }
 
     char
-    GEOSCoordSeq_hasZ(CoordinateSequence* s)
+    GEOSCoordSeq_hasZ(GEOSCoordSequence* s)
     {
         return GEOSCoordSeq_hasZ_r(handle, s);
     }
 
     char
-    GEOSCoordSeq_hasM(CoordinateSequence* s)
+    GEOSCoordSeq_hasM(GEOSCoordSequence* s)
     {
         return GEOSCoordSeq_hasM_r(handle, s);
     }
 
     int
-    GEOSCoordSeq_setOrdinate(CoordinateSequence* s, unsigned int idx, unsigned int dim, double val)
+    GEOSCoordSeq_setOrdinate(GEOSCoordSequence* s, unsigned int idx, unsigned int dim, double val)
     {
         return GEOSCoordSeq_setOrdinate_r(handle, s, idx, dim, val);
     }
 
     int
-    GEOSCoordSeq_setX(CoordinateSequence* s, unsigned int idx, double val)
+    GEOSCoordSeq_setX(GEOSCoordSequence* s, unsigned int idx, double val)
     {
         return GEOSCoordSeq_setOrdinate(s, idx, CoordinateSequence::X, val);
     }
 
     int
-    GEOSCoordSeq_setY(CoordinateSequence* s, unsigned int idx, double val)
+    GEOSCoordSeq_setY(GEOSCoordSequence* s, unsigned int idx, double val)
     {
         return GEOSCoordSeq_setOrdinate(s, idx, CoordinateSequence::Y, val);
     }
 
     int
-    GEOSCoordSeq_setZ(CoordinateSequence* s, unsigned int idx, double val)
+    GEOSCoordSeq_setZ(GEOSCoordSequence* s, unsigned int idx, double val)
     {
         return GEOSCoordSeq_setOrdinate(s, idx, CoordinateSequence::Z, val);
     }
 
     int
-    GEOSCoordSeq_setM(CoordinateSequence* s, unsigned int idx, double val)
+    GEOSCoordSeq_setM(GEOSCoordSequence* s, unsigned int idx, double val)
     {
         return GEOSCoordSeq_setOrdinate(s, idx, CoordinateSequence::M, val);
     }
 
     int
-    GEOSCoordSeq_setXY(CoordinateSequence* s, unsigned int idx, double x, double y)
+    GEOSCoordSeq_setXY(GEOSCoordSequence* s, unsigned int idx, double x, double y)
     {
         return GEOSCoordSeq_setXY_r(handle, s, idx, x, y);
     }
 
     int
-    GEOSCoordSeq_setXYZ(CoordinateSequence* s, unsigned int idx, double x, double y, double z)
+    GEOSCoordSeq_setXYZ(GEOSCoordSequence* s, unsigned int idx, double x, double y, double z)
     {
         return GEOSCoordSeq_setXYZ_r(handle, s, idx, x, y, z);
     }
 
-    CoordinateSequence*
-    GEOSCoordSeq_clone(const CoordinateSequence* s)
+    GEOSCoordSequence*
+    GEOSCoordSeq_clone(const GEOSCoordSequence* s)
     {
         return GEOSCoordSeq_clone_r(handle, s);
     }
 
     int
-    GEOSCoordSeq_getOrdinate(const CoordinateSequence* s, unsigned int idx, unsigned int dim, double* val)
+    GEOSCoordSeq_getOrdinate(const GEOSCoordSequence* s, unsigned int idx, unsigned int dim, double* val)
     {
         return GEOSCoordSeq_getOrdinate_r(handle, s, idx, dim, val);
     }
 
     int
-    GEOSCoordSeq_getX(const CoordinateSequence* s, unsigned int idx, double* val)
+    GEOSCoordSeq_getX(const GEOSCoordSequence* s, unsigned int idx, double* val)
     {
         return GEOSCoordSeq_getOrdinate(s, idx, CoordinateSequence::X, val);
     }
 
     int
-    GEOSCoordSeq_getY(const CoordinateSequence* s, unsigned int idx, double* val)
+    GEOSCoordSeq_getY(const GEOSCoordSequence* s, unsigned int idx, double* val)
     {
         return GEOSCoordSeq_getOrdinate(s, idx, CoordinateSequence::Y, val);
     }
 
     int
-    GEOSCoordSeq_getZ(const CoordinateSequence* s, unsigned int idx, double* val)
+    GEOSCoordSeq_getZ(const GEOSCoordSequence* s, unsigned int idx, double* val)
     {
         return GEOSCoordSeq_getOrdinate(s, idx, CoordinateSequence::Z, val);
     }
 
     int
-    GEOSCoordSeq_getM(const CoordinateSequence* s, unsigned int idx, double* val)
+    GEOSCoordSeq_getM(const GEOSCoordSequence* s, unsigned int idx, double* val)
     {
         return GEOSCoordSeq_getOrdinate(s, idx, CoordinateSequence::M, val);
     }
 
     int
-    GEOSCoordSeq_getXY(const CoordinateSequence* s, unsigned int idx, double* x, double* y)
+    GEOSCoordSeq_getXY(const GEOSCoordSequence* s, unsigned int idx, double* x, double* y)
     {
         return GEOSCoordSeq_getXY_r(handle, s, idx, x, y);
     }
 
     int
-    GEOSCoordSeq_getXYZ(const CoordinateSequence* s, unsigned int idx, double* x, double* y, double* z)
+    GEOSCoordSeq_getXYZ(const GEOSCoordSequence* s, unsigned int idx, double* x, double* y, double* z)
     {
         return GEOSCoordSeq_getXYZ_r(handle, s, idx, x, y, z);
     }
 
     int
-    GEOSCoordSeq_getSize(const CoordinateSequence* s, unsigned int* size)
+    GEOSCoordSeq_getSize(const GEOSCoordSequence* s, unsigned int* size)
     {
         return GEOSCoordSeq_getSize_r(handle, s, size);
     }
 
     int
-    GEOSCoordSeq_getDimensions(const CoordinateSequence* s, unsigned int* dims)
+    GEOSCoordSeq_getDimensions(const GEOSCoordSequence* s, unsigned int* dims)
     {
         return GEOSCoordSeq_getDimensions_r(handle, s, dims);
     }
 
     int
-    GEOSCoordSeq_isCCW(const CoordinateSequence* s, char* is_ccw)
+    GEOSCoordSeq_isCCW(const GEOSCoordSequence* s, char* is_ccw)
     {
         return GEOSCoordSeq_isCCW_r(handle, s, is_ccw);
     }
 
     void
-    GEOSCoordSeq_destroy(CoordinateSequence* s)
+    GEOSCoordSeq_destroy(GEOSCoordSequence* s)
     {
         return GEOSCoordSeq_destroy_r(handle, s);
     }
 
-    const CoordinateSequence*
-    GEOSGeom_getCoordSeq(const Geometry* g)
+    const GEOSCoordSequence*
+    GEOSGeom_getCoordSeq(const GEOSGeometry* g)
     {
         return GEOSGeom_getCoordSeq_r(handle, g);
     }
 
-    Geometry*
-    GEOSGeom_createPoint(CoordinateSequence* cs)
+    GEOSGeometry*
+    GEOSGeom_createPoint(GEOSCoordSequence* cs)
     {
         return GEOSGeom_createPoint_r(handle, cs);
     }
 
-    Geometry*
+    GEOSGeometry*
     GEOSGeom_createPointFromXY(double x, double y)
     {
         return GEOSGeom_createPointFromXY_r(handle, x, y);
     }
 
-    Geometry*
-    GEOSGeom_createLinearRing(CoordinateSequence* cs)
+    GEOSGeometry*
+    GEOSGeom_createLinearRing(GEOSCoordSequence* cs)
     {
         return GEOSGeom_createLinearRing_r(handle, cs);
     }
 
-    Geometry*
-    GEOSGeom_createLineString(CoordinateSequence* cs)
+    GEOSGeometry*
+    GEOSGeom_createLineString(GEOSCoordSequence* cs)
     {
         return GEOSGeom_createLineString_r(handle, cs);
     }
 
-    Geometry*
-    GEOSGeom_createPolygon(Geometry* shell, Geometry** holes, unsigned int nholes)
+    GEOSGeometry*
+    GEOSGeom_createPolygon(GEOSGeometry* shell, GEOSGeometry** holes, unsigned int nholes)
     {
         return GEOSGeom_createPolygon_r(handle, shell, holes, nholes);
     }
 
-    Geometry*
-    GEOSGeom_createCircularString(CoordinateSequence* cs)
+    GEOSGeometry*
+    GEOSGeom_createCircularString(GEOSCoordSequence* cs)
     {
         return GEOSGeom_createCircularString_r(handle, cs);
     }
 
-    Geometry*
-    GEOSGeom_createCompoundCurve(Geometry** curves, unsigned int ngeoms)
+    GEOSGeometry*
+    GEOSGeom_createCompoundCurve(GEOSGeometry** curves, unsigned int ngeoms)
     {
         return GEOSGeom_createCompoundCurve_r(handle, curves, ngeoms);
     }
 
-    Geometry*
-    GEOSGeom_createCurvePolygon(Geometry* shell, Geometry** holes, unsigned int nholes)
+    GEOSGeometry*
+    GEOSGeom_createCurvePolygon(GEOSGeometry* shell, GEOSGeometry** holes, unsigned int nholes)
     {
         return GEOSGeom_createCurvePolygon_r(handle, shell, holes, nholes);
     }
 
-    Geometry*
-    GEOSGeom_clone(const Geometry* g)
+    GEOSGeometry*
+    GEOSGeom_clone(const GEOSGeometry* g)
     {
         return GEOSGeom_clone_r(handle, g);
     }
@@ -1588,13 +1524,13 @@ extern "C" {
     }
 
     int
-    GEOSGeom_getDimensions(const Geometry* g)
+    GEOSGeom_getDimensions(const GEOSGeometry* g)
     {
         return GEOSGeom_getDimensions_r(handle, g);
     }
 
     int
-    GEOSGeom_getCoordinateDimension(const Geometry* g)
+    GEOSGeom_getCoordinateDimension(const GEOSGeometry* g)
     {
         return GEOSGeom_getCoordinateDimension_r(handle, g);
     }
@@ -1624,133 +1560,133 @@ extern "C" {
         return GEOSGeom_getExtent_r(handle, g, xmin, ymin, xmax, ymax);
     }
 
-    Geometry*
-    GEOSSimplify(const Geometry* g, double tolerance)
+    GEOSGeometry*
+    GEOSSimplify(const GEOSGeometry* g, double tolerance)
     {
         return GEOSSimplify_r(handle, g, tolerance);
     }
 
-    Geometry*
-    GEOSTopologyPreserveSimplify(const Geometry* g, double tolerance)
+    GEOSGeometry*
+    GEOSTopologyPreserveSimplify(const GEOSGeometry* g, double tolerance)
     {
         return GEOSTopologyPreserveSimplify_r(handle, g, tolerance);
     }
 
 
     /* WKT Reader */
-    WKTReader*
+    GEOSWKTReader*
     GEOSWKTReader_create(void)
     {
         return GEOSWKTReader_create_r(handle);
     }
 
     void
-    GEOSWKTReader_destroy(WKTReader* reader)
+    GEOSWKTReader_destroy(GEOSWKTReader* reader)
     {
         GEOSWKTReader_destroy_r(handle, reader);
     }
 
     void
-    GEOSWKTReader_setFixStructure(WKTReader* reader, char doFix)
+    GEOSWKTReader_setFixStructure(GEOSWKTReader* reader, char doFix)
     {
         GEOSWKTReader_setFixStructure_r(handle, reader, doFix);
     }
 
-    Geometry*
-    GEOSWKTReader_read(WKTReader* reader, const char* wkt)
+    GEOSGeometry*
+    GEOSWKTReader_read(GEOSWKTReader* reader, const char* wkt)
     {
         return GEOSWKTReader_read_r(handle, reader, wkt);
     }
 
     /* WKT Writer */
-    WKTWriter*
+    GEOSWKTWriter*
     GEOSWKTWriter_create(void)
     {
         return GEOSWKTWriter_create_r(handle);
     }
 
     void
-    GEOSWKTWriter_destroy(WKTWriter* Writer)
+    GEOSWKTWriter_destroy(GEOSWKTWriter* Writer)
     {
         GEOSWKTWriter_destroy_r(handle, Writer);
     }
 
     char*
-    GEOSWKTWriter_write(WKTWriter* writer, const Geometry* geom)
+    GEOSWKTWriter_write(GEOSWKTWriter* writer, const GEOSGeometry* geom)
     {
         return GEOSWKTWriter_write_r(handle, writer, geom);
     }
 
     void
-    GEOSWKTWriter_setTrim(WKTWriter* writer, char trim)
+    GEOSWKTWriter_setTrim(GEOSWKTWriter* writer, char trim)
     {
         GEOSWKTWriter_setTrim_r(handle, writer, trim);
     }
 
     void
-    GEOSWKTWriter_setRoundingPrecision(WKTWriter* writer, int precision)
+    GEOSWKTWriter_setRoundingPrecision(GEOSWKTWriter* writer, int precision)
     {
         return GEOSWKTWriter_setRoundingPrecision_r(handle, writer, precision);
     }
 
     void
-    GEOSWKTWriter_setOutputDimension(WKTWriter* writer, int dim)
+    GEOSWKTWriter_setOutputDimension(GEOSWKTWriter* writer, int dim)
     {
         GEOSWKTWriter_setOutputDimension_r(handle, writer, dim);
     }
 
     int
-    GEOSWKTWriter_getOutputDimension(WKTWriter* writer)
+    GEOSWKTWriter_getOutputDimension(GEOSWKTWriter* writer)
     {
         return GEOSWKTWriter_getOutputDimension_r(handle, writer);
     }
 
     void
-    GEOSWKTWriter_setOld3D(WKTWriter* writer, int useOld3D)
+    GEOSWKTWriter_setOld3D(GEOSWKTWriter* writer, int useOld3D)
     {
         GEOSWKTWriter_setOld3D_r(handle, writer, useOld3D);
     }
 
     /* WKB Reader */
-    WKBReader*
+    GEOSWKBReader*
     GEOSWKBReader_create(void)
     {
         return GEOSWKBReader_create_r(handle);
     }
 
     void
-    GEOSWKBReader_destroy(WKBReader* reader)
+    GEOSWKBReader_destroy(GEOSWKBReader* reader)
     {
         GEOSWKBReader_destroy_r(handle, reader);
     }
 
     void
-    GEOSWKBReader_setFixStructure(WKBReader* reader, char doFix)
+    GEOSWKBReader_setFixStructure(GEOSWKBReader* reader, char doFix)
     {
         GEOSWKBReader_setFixStructure_r(handle, reader, doFix);
     }
 
-    Geometry*
-    GEOSWKBReader_read(WKBReader* reader, const unsigned char* wkb, std::size_t size)
+    GEOSGeometry*
+    GEOSWKBReader_read(GEOSWKBReader* reader, const unsigned char* wkb, std::size_t size)
     {
         return GEOSWKBReader_read_r(handle, reader, wkb, size);
     }
 
-    Geometry*
-    GEOSWKBReader_readHEX(WKBReader* reader, const unsigned char* hex, std::size_t size)
+    GEOSGeometry*
+    GEOSWKBReader_readHEX(GEOSWKBReader* reader, const unsigned char* hex, std::size_t size)
     {
         return GEOSWKBReader_readHEX_r(handle, reader, hex, size);
     }
 
     /* WKB Writer */
-    WKBWriter*
+    GEOSWKBWriter*
     GEOSWKBWriter_create(void)
     {
         return GEOSWKBWriter_create_r(handle);
     }
 
     void
-    GEOSWKBWriter_destroy(WKBWriter* Writer)
+    GEOSWKBWriter_destroy(GEOSWKBWriter* Writer)
     {
         GEOSWKBWriter_destroy_r(handle, Writer);
     }
@@ -1758,14 +1694,14 @@ extern "C" {
 
     /* The caller owns the result */
     unsigned char*
-    GEOSWKBWriter_write(WKBWriter* writer, const Geometry* geom, std::size_t* size)
+    GEOSWKBWriter_write(GEOSWKBWriter* writer, const GEOSGeometry* geom, std::size_t* size)
     {
         return GEOSWKBWriter_write_r(handle, writer, geom, size);
     }
 
     /* The caller owns the result */
     unsigned char*
-    GEOSWKBWriter_writeHEX(WKBWriter* writer, const Geometry* geom, std::size_t* size)
+    GEOSWKBWriter_writeHEX(GEOSWKBWriter* writer, const GEOSGeometry* geom, std::size_t* size)
     {
         return GEOSWKBWriter_writeHEX_r(handle, writer, geom, size);
     }
@@ -1824,26 +1760,26 @@ extern "C" {
     }
 
     /* GeoJSON Reader */
-    GeoJSONReader*
+    GEOSGeoJSONReader*
     GEOSGeoJSONReader_create(void)
     {
         return GEOSGeoJSONReader_create_r(handle);
     }
 
     void
-    GEOSGeoJSONReader_destroy(GeoJSONReader* reader)
+    GEOSGeoJSONReader_destroy(GEOSGeoJSONReader* reader)
     {
         GEOSGeoJSONReader_destroy_r(handle, reader);
     }
 
-    Geometry*
-    GEOSGeoJSONReader_readGeometry(GeoJSONReader* reader, const char* geojson)
+    GEOSGeometry*
+    GEOSGeoJSONReader_readGeometry(GEOSGeoJSONReader* reader, const char* geojson)
     {
         return GEOSGeoJSONReader_readGeometry_r(handle, reader, geojson);
     }
 
     /* GeoJSON Writer */
-    GeoJSONWriter*
+    GEOSGeoJSONWriter*
     GEOSGeoJSONWriter_create(void)
     {
         return GEOSGeoJSONWriter_create_r(handle);
@@ -1862,13 +1798,13 @@ extern "C" {
     }
 
     void
-    GEOSGeoJSONWriter_setOutputDimension(GeoJSONWriter* writer, int dim)
+    GEOSGeoJSONWriter_setOutputDimension(GEOSGeoJSONWriter* writer, int dim)
     {
         GEOSGeoJSONWriter_setOutputDimension_r(handle, writer, dim);
     }
 
     int
-    GEOSGeoJSONWriter_getOutputDimension(GeoJSONWriter* writer)
+    GEOSGeoJSONWriter_getOutputDimension(GEOSGeoJSONWriter* writer)
     {
         return GEOSGeoJSONWriter_getOutputDimension_r(handle, writer);
     }
@@ -1878,116 +1814,116 @@ extern "C" {
 // Prepared Geometry
 //-----------------------------------------------------------------
 
-    const geos::geom::prep::PreparedGeometry*
-    GEOSPrepare(const Geometry* g)
+    const GEOSPreparedGeometry*
+    GEOSPrepare(const GEOSGeometry* g)
     {
         return GEOSPrepare_r(handle, g);
     }
 
     void
-    GEOSPreparedGeom_destroy(const geos::geom::prep::PreparedGeometry* a)
+    GEOSPreparedGeom_destroy(const GEOSPreparedGeometry* a)
     {
         GEOSPreparedGeom_destroy_r(handle, a);
     }
 
     char
-    GEOSPreparedContains(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedContains(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedContains_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedContainsXY(const geos::geom::prep::PreparedGeometry* pg1, double x, double y)
+    GEOSPreparedContainsXY(const GEOSPreparedGeometry* pg1, double x, double y)
     {
         return GEOSPreparedContainsXY_r(handle, pg1, x, y);
     }
 
     char
-    GEOSPreparedContainsProperly(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedContainsProperly(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedContainsProperly_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedCoveredBy(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedCoveredBy(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedCoveredBy_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedCovers(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedCovers(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedCovers_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedCrosses(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedCrosses(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedCrosses_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedDisjoint(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedDisjoint(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedDisjoint_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedIntersects(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedIntersects(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedIntersects_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedIntersectsXY(const geos::geom::prep::PreparedGeometry* pg1, double x, double y)
+    GEOSPreparedIntersectsXY(const GEOSPreparedGeometry* pg1, double x, double y)
     {
         return GEOSPreparedIntersectsXY_r(handle, pg1, x, y);
     }
 
     char
-    GEOSPreparedOverlaps(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedOverlaps(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedOverlaps_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedTouches(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedTouches(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedTouches_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedWithin(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedWithin(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedWithin_r(handle, pg1, g2);
     }
 
     char *
-    GEOSPreparedRelate(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2)
+    GEOSPreparedRelate(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2)
     {
         return GEOSPreparedRelate_r(handle, pg1, g2);
     }
 
     char
-    GEOSPreparedRelatePattern(const geos::geom::prep::PreparedGeometry* pg1, const Geometry* g2, const char* imPattern)
+    GEOSPreparedRelatePattern(const GEOSPreparedGeometry* pg1, const GEOSGeometry* g2, const char* imPattern)
     {
         return GEOSPreparedRelatePattern_r(handle, pg1, g2, imPattern);
     }
 
-    CoordinateSequence*
-    GEOSPreparedNearestPoints(const geos::geom::prep::PreparedGeometry* g1, const Geometry* g2)
+    GEOSCoordSequence*
+    GEOSPreparedNearestPoints(const GEOSPreparedGeometry* g1, const GEOSGeometry* g2)
     {
         return GEOSPreparedNearestPoints_r(handle, g1, g2);
     }
 
     int
-    GEOSPreparedDistance(const geos::geom::prep::PreparedGeometry* g1, const Geometry* g2, double *dist)
+    GEOSPreparedDistance(const GEOSPreparedGeometry* g1, const GEOSGeometry* g2, double *dist)
     {
         return GEOSPreparedDistance_r(handle, g1, g2, dist);
     }
 
     char
-    GEOSPreparedDistanceWithin(const geos::geom::prep::PreparedGeometry* g1, const Geometry* g2, double dist)
+    GEOSPreparedDistanceWithin(const GEOSPreparedGeometry* g1, const GEOSGeometry* g2, double dist)
     {
         return GEOSPreparedDistanceWithin_r(handle, g1, g2, dist);
     }
@@ -2006,7 +1942,7 @@ extern "C" {
 
     void
     GEOSSTRtree_insert(GEOSSTRtree* tree,
-                       const geos::geom::Geometry* g,
+                       const GEOSGeometry* g,
                        void* item)
     {
         GEOSSTRtree_insert_r(handle, tree, g, item);
@@ -2014,7 +1950,7 @@ extern "C" {
 
     void
     GEOSSTRtree_query(GEOSSTRtree* tree,
-                      const geos::geom::Geometry* g,
+                      const GEOSGeometry* g,
                       GEOSQueryCallback cb,
                       void* userdata)
     {
@@ -2023,7 +1959,7 @@ extern "C" {
 
     const GEOSGeometry*
     GEOSSTRtree_nearest(GEOSSTRtree* tree,
-                        const geos::geom::Geometry* g)
+                        const GEOSGeometry* g)
     {
         return GEOSSTRtree_nearest_r(handle, tree, g);
     }
@@ -2047,7 +1983,7 @@ extern "C" {
 
     char
     GEOSSTRtree_remove(GEOSSTRtree* tree,
-                       const geos::geom::Geometry* g,
+                       const GEOSGeometry* g,
                        void* item)
     {
         return GEOSSTRtree_remove_r(handle, tree, g, item);
@@ -2060,82 +1996,82 @@ extern "C" {
     }
 
     double
-    GEOSProject(const geos::geom::Geometry* g,
-                const geos::geom::Geometry* p)
+    GEOSProject(const GEOSGeometry* g,
+                const GEOSGeometry* p)
     {
         return GEOSProject_r(handle, g, p);
     }
 
-    geos::geom::Geometry*
-    GEOSInterpolate(const geos::geom::Geometry* g,
+    GEOSGeometry*
+    GEOSInterpolate(const GEOSGeometry* g,
                     double d)
     {
         return GEOSInterpolate_r(handle, g, d);
     }
 
     double
-    GEOSProjectNormalized(const geos::geom::Geometry* g,
-                          const geos::geom::Geometry* p)
+    GEOSProjectNormalized(const GEOSGeometry* g,
+                          const GEOSGeometry* p)
     {
         return GEOSProjectNormalized_r(handle, g, p);
     }
 
-    geos::geom::Geometry*
-    GEOSInterpolateNormalized(const geos::geom::Geometry* g,
+    GEOSGeometry*
+    GEOSInterpolateNormalized(const GEOSGeometry* g,
                               double d)
     {
         return GEOSInterpolateNormalized_r(handle, g, d);
     }
 
-    geos::geom::Geometry*
-    GEOSGeom_extractUniquePoints(const geos::geom::Geometry* g)
+    GEOSGeometry*
+    GEOSGeom_extractUniquePoints(const GEOSGeometry* g)
     {
         return GEOSGeom_extractUniquePoints_r(handle, g);
     }
 
-    geos::geom::Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyCollection(int type)
     {
         return GEOSGeom_createEmptyCollection_r(handle, type);
     }
 
-    geos::geom::Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyPoint(void)
     {
         return GEOSGeom_createEmptyPoint_r(handle);
     }
 
-    geos::geom::Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyLineString(void)
     {
         return GEOSGeom_createEmptyLineString_r(handle);
     }
 
-    geos::geom::Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyPolygon(void)
     {
         return GEOSGeom_createEmptyPolygon_r(handle);
     }
 
-    geos::geom::Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyCircularString(void)
     {
         return GEOSGeom_createEmptyCircularString_r(handle);
     }
 
-    geos::geom::Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyCompoundCurve(void)
     {
         return GEOSGeom_createEmptyCompoundCurve_r(handle);
     }
 
-    geos::geom::Geometry*
+    GEOSGeometry*
     GEOSGeom_createEmptyCurvePolygon(void)
     {
         return GEOSGeom_createEmptyCurvePolygon_r(handle);
     }
 
-    geos::geom::Geometry*
+    GEOSGeometry*
     GEOSGeom_createRectangle(double xmin, double ymin, double xmax,
                             double ymax)
     {
@@ -2203,26 +2139,26 @@ extern "C" {
         return GEOSBufferParams_setSingleSided_r(handle, p, singleSided);
     }
 
-    Geometry*
-    GEOSBufferWithParams(const Geometry* g, const GEOSBufferParams* p, double w)
+    GEOSGeometry*
+    GEOSBufferWithParams(const GEOSGeometry* g, const GEOSBufferParams* p, double w)
     {
         return GEOSBufferWithParams_r(handle, g, p, w);
     }
 
-    Geometry*
-    GEOSDelaunayTriangulation(const Geometry* g, double tolerance, int onlyEdges)
+    GEOSGeometry*
+    GEOSDelaunayTriangulation(const GEOSGeometry* g, double tolerance, int onlyEdges)
     {
         return GEOSDelaunayTriangulation_r(handle, g, tolerance, onlyEdges);
     }
 
-    Geometry*
-    GEOSConstrainedDelaunayTriangulation(const Geometry* g)
+    GEOSGeometry*
+    GEOSConstrainedDelaunayTriangulation(const GEOSGeometry* g)
     {
         return GEOSConstrainedDelaunayTriangulation_r(handle, g);
     }
 
-    Geometry*
-    GEOSVoronoiDiagram(const Geometry* g, const Geometry* env, double tolerance, int flags)
+    GEOSGeometry*
+    GEOSVoronoiDiagram(const GEOSGeometry* g, const GEOSGeometry* env, double tolerance, int flags)
     {
         return GEOSVoronoiDiagram_r(handle, g, env, tolerance, flags);
     }
@@ -2240,15 +2176,15 @@ extern "C" {
 
     int
     GEOSCoverageIsValid(
-        const Geometry* input,
+        const GEOSGeometry* input,
         double gapWidth,
-        Geometry** invalidEdges)
+        GEOSGeometry** invalidEdges)
     {
         return GEOSCoverageIsValid_r(handle, input, gapWidth, invalidEdges);
     }
 
-    Geometry*
-    GEOSCoverageSimplifyVW(const Geometry* input, double tolerance, int preserveBoundary)
+    GEOSGeometry*
+    GEOSCoverageSimplifyVW(const GEOSGeometry* input, double tolerance, int preserveBoundary)
     {
         return GEOSCoverageSimplifyVW_r(handle, input, tolerance, preserveBoundary);
     }
