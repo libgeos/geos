@@ -92,5 +92,102 @@ void object::test<4>()
     ensure_equals(GEOSDirectedHausdorffDistanceWithin(geom1_, geom2_, 2.0), 1);
 }
 
+template<>
+template<>
+void object::test<5>()
+{
+    set_test_name("parallel segments exactly at the distance limit");
+
+    // Every projection translates by (4, -3). Subdividing can round the
+    // distance at a midpoint above 5, even though both endpoints are exact.
+    geom1_ = fromWKT("LINESTRING (2 11, 5 15)");
+    geom2_ = fromWKT("LINESTRING (0 0, 15 20)");
+    double dist, ax, ay, bx, by;
+    ensure_equals(GEOSDirectedHausdorffDistanceWithPoints(
+                      geom1_, geom2_, &dist, &ax, &ay, &bx, &by), 1);
+    ensure_equals(dist, 5.0);
+    ensure_equals(bx - ax, 4.0);
+    ensure_equals(by - ay, -3.0);
+    ensure_equals(GEOSDirectedHausdorffDistanceWithin(geom1_, geom2_, 5.0), 1);
+    ensure_equals(GEOSDirectedHausdorffDistanceWithin(geom1_, geom2_, 4.99), 0);
+}
+
+template<>
+template<>
+void object::test<6>()
+{
+    set_test_name("a two-point collection is not a segment");
+
+    geom1_ = fromWKT("LINESTRING (0 0, 2 0)");
+    geom2_ = fromWKT("MULTIPOINT ((0 0), (2 0))");
+    double dist;
+    ensure_equals(GEOSDirectedHausdorffDistance(geom1_, geom2_, &dist), 1);
+    ensure_equals(dist, 1.0);
+}
+
+template<>
+template<>
+void object::test<7>()
+{
+    set_test_name("a bend can put the maximum between source vertices");
+
+    geom1_ = fromWKT("LINESTRING (0 0, 2 0)");
+    geom2_ = fromWKT("LINESTRING (0 0, 1 1, 2 0)");
+    double dist;
+    ensure_equals(GEOSDirectedHausdorffDistance(geom1_, geom2_, &dist), 1);
+    ensure_distance(dist, std::sqrt(0.5), 1e-12);
+}
+
+template<>
+template<>
+void object::test<8>()
+{
+    set_test_name("a retraced shell can leave the rectangle interior empty");
+
+    geom1_ = fromWKT("LINESTRING (1 0, 0 1)");
+    geom2_ = fromWKT("POLYGON ((0 0, 1 0, 0 0, 0 1, 0 0))");
+    double dist;
+    ensure_equals(GEOSDirectedHausdorffDistance(geom1_, geom2_, &dist), 1);
+    ensure_equals(dist, 0.5);
+}
+
+template<>
+template<>
+void object::test<9>()
+{
+    set_test_name("polygon overlapping a filled rectangle");
+
+    geom1_ = fromWKT("POLYGON ((0 0, 4 0, 2 5, 0 0))");
+    geom2_ = fromWKT("POLYGON ((0 0, 4 0, 4 2, 0 2, 0 0))");
+    double dist, ax, ay, bx, by;
+    ensure_equals(GEOSDirectedHausdorffDistanceWithPoints(
+                      geom1_, geom2_, &dist, &ax, &ay, &bx, &by), 1);
+    ensure_equals(dist, 3.0);
+    ensure_equals(ax, 2.0);
+    ensure_equals(ay, 5.0);
+    ensure_equals(bx, 2.0);
+    ensure_equals(by, 2.0);
+}
+
+template<>
+template<>
+void object::test<10>()
+{
+    set_test_name("a curve polygon can have only straight segments");
+
+    geom1_ = fromWKT("CURVEPOLYGON (COMPOUNDCURVE ((0 0, 4 0, 4 4), (4 4, 0 4, 0 0)))");
+    geom2_ = fromWKT("POINT (1 1)");
+    geom3_ = fromWKT("MULTIPOINT ((1 1))");
+
+    // The equivalent MultiPoint takes the general path. Preserve its
+    // unsupported-type error until the operation supports this input.
+    double dist, reference;
+    int status = GEOSDirectedHausdorffDistance(geom1_, geom3_, &reference);
+    ensure_equals(GEOSDirectedHausdorffDistance(geom1_, geom2_, &dist), status);
+    if (status == 1) {
+        ensure_distance(dist, std::sqrt(18.0), 1e-12);
+    }
+}
+
 
 } // namespace tut

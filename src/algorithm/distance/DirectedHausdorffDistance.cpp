@@ -436,6 +436,19 @@ DirectedHausdorffDistance::computeDistancePoints(
         return computeForPoints(geom, maxDistanceLimit);
     }
 
+    // Distance to a convex set is convex, so its maximum over a straight
+    // edge or polygon is attained at a vertex. Zero tolerance checks the
+    // original edges without subdividing them.
+    const auto type = target.getGeometryTypeId();
+    const bool knownConvex = type == geom::GEOS_POINT
+        || (type == geom::GEOS_LINESTRING && target.getNumPoints() == 2)
+        // A retraced ring can pass isRectangle() with zero area.
+        || (target.isRectangle() && target.getArea() > 0.0);
+    if (knownConvex && !geom.hasCurvedTypes()
+        && geom.isDimensionStrict(geom.getDimension())) {
+        return computeForEdges(geom, 0.0, maxDistanceLimit);
+    }
+
     auto maxDistPtsEdge = computeForEdges(geom, tolerance, maxDistanceLimit);
     if (isBeyondLimit(pairDistance(maxDistPtsEdge), maxDistanceLimit)) {
         return maxDistPtsEdge;
