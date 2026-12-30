@@ -151,6 +151,22 @@ void object::test<6>
     // no segfault
 }
 
+template<>
+template<>
+void object::test<7>()
+{
+    set_test_name("LineString with coincident points");
+
+    input_ = fromWKT("LINESTRING (1 2, 1 2)");
+    expected_ = fromWKT("POINT (1 2)");
+
+    double radius = -1;
+    result_ = GEOSMinimumBoundingCircle(input_, &radius, &geom1_);
+
+    ensure_geometry_equals(result_, expected_);
+    ensure_geometry_equals(geom1_, expected_);
+    ensure_equals(radius, 0.0);
+}
 
 } // namespace tut
 
