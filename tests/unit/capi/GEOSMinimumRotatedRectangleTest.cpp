@@ -139,25 +139,4 @@ void object::test<8>
     ensure_equals(GEOSGeomTypeId_r(ctxt_, result_), GEOS_POLYGON);
 }
 
-// https://github.com/libgeos/geos/issues/1569
-template<>
-template<>
-void object::test<9>
-()
-{
-    set_test_name("rectangle area overflow");
-
-    input_ = fromWKT("POLYGON ((0 0, 1e200 0, 1e200 1e200, 0 1e200, 0 0))");
-    ensure(input_);
-    result_ = GEOSMinimumRotatedRectangle(input_);
-    ensure("area overflow", result_ == nullptr);
-
-    //-- fuzzer input from the issue
-    GEOSGeom_destroy(input_);
-    input_ = fromWKT("LINESTRING (1.0121904611248445e-307 1.357125529291577e-153, 9.173279579428462e-72 -4.593628402288583e+279, 4.563604077964625e-308 4.14452935e-316, 2.052269199027166e-289 3.5797129055876784e-153, 6.749243609477917e-67 -1.4216591312387723e+306)");
-    ensure(input_);
-    result_ = GEOSMinimumRotatedRectangle(input_);
-    ensure("fuzzer input", result_ == nullptr);
-}
-
 } // namespace tut

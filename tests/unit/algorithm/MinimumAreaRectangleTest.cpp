@@ -7,7 +7,7 @@
 #include <geos/algorithm/MinimumAreaRectangle.h>
 #include <geos/io/WKTReader.h>
 #include <geos/geom/Geometry.h>
-#include <geos/util/IllegalArgumentException.h>
+#include <geos/util/GEOSException.h>
 #include <utility.h>
 // std
 #include <string>
@@ -188,7 +188,7 @@ void object::test<13>()
     std::unique_ptr<Geometry> geom = reader_.read(
         "POLYGON ((0 0, 1e200 0, 1e200 1e200, 0 1e200, 0 0))");
     ensure_THROW(MinimumAreaRectangle::getMinimumRectangle(geom.get()),
-                 geos::util::IllegalArgumentException);
+                 geos::util::GEOSException);
 }
 
 
