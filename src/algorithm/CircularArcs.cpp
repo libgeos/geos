@@ -743,7 +743,8 @@ CircularArcs::arcIntersectionPoint(const CoordinateXY& ca, double ra,
     CoordinateXY p{ca.x + a * dx/d, ca.y+a* dy/d};
 
     // distance from p to the intersection points
-    const double h = std::sqrt(ra*ra - a*a);
+    const double h2 = ra*ra - a*a;
+    const double h = std::sqrt(h2 < 0.0 ? 0.0 : h2);
 
     CoordinateXY isect0{p.x + h* dy/d, p.y - h* dx/d };
     CoordinateXY isect1{p.x - h* dy/d, p.y + h* dx/d };
