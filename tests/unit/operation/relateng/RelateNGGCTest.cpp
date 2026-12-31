@@ -354,6 +354,83 @@ void object::test<25> ()
     checkContainsWithin(b, a, true);
     checkCoversCoveredBy(b, a, true);}
 
+// An isolated point does not put the rest of the target outside the collection.
+template<>
+template<>
+void object::test<26> ()
+{
+    std::string a = "GEOMETRYCOLLECTION (POINT (4 4), POLYGON ((0 0, 0 2, 2 2, 2 0, 0 0)))";
+    std::string b = "POLYGON ((0 0, 0 2, 2 2, 2 0, 0 0))";
+    checkCoversCoveredBy(a, b, true);
+    checkContainsWithin(a, b, true);
+    checkCoversCoveredBy(b, a, false);
+    checkRelate(a, b, "2F0F1FFF2");
+    checkRelate(b, a, "2FFF1F0F2");
+}
 
+// A line can cover the entire boundary, even in the presence of a point.
+template<>
+template<>
+void object::test<27> ()
+{
+    std::string a = "GEOMETRYCOLLECTION (LINESTRING (0 0, 0 2, 2 2, 2 0, 0 0), POINT (4 4))";
+    std::string b = "POLYGON ((0 0, 0 2, 2 2, 2 0, 0 0))";
+    checkCoversCoveredBy(a, b, false);
+    checkRelate(a, b, "F10FFF2F2");
+    checkRelate(b, a, "FF21FF0F2");
+}
+
+// Isolated effective point in interior or on boundary of target area.
+template<>
+template<>
+void object::test<28> ()
+{
+    std::string aInt = "GEOMETRYCOLLECTION (LINESTRING (0 0, 0 2, 2 2, 2 0, 0 0), POINT (1 1))";
+    std::string b = "POLYGON ((0 0, 0 2, 2 2, 2 0, 0 0))";
+    checkRelate(aInt, b, "01FFFF2F2");
+    checkRelate(b, aInt, "0F21FFFF2");
+
+    std::string aBdy = "GEOMETRYCOLLECTION (POLYGON ((0 0, 0 2, 1 2, 1 0, 0 0)), POINT (2 1))";
+    checkRelate(aBdy, b, "20F11F212");
+    checkRelate(b, aBdy, "212011FF2");
+}
+
+// Overlapping polygons in a GeometryCollection with an uncovered interior witness point.
+template<>
+template<>
+void object::test<29> ()
+{
+    std::string a = "GEOMETRYCOLLECTION (POINT (6 6), "
+        "POLYGON ((0 0, 0 10, 10 10, 10 0, 0 0), (3 3, 7 3, 7 7, 3 7, 3 3)), "
+        "POLYGON ((2 2, 2 4, 4 4, 4 2, 2 2)))";
+    std::string aRot = "GEOMETRYCOLLECTION (POINT (6 6), "
+        "POLYGON ((0 0, 0 10, 10 10, 10 0, 0 0), (7 3, 7 7, 3 7, 3 3, 7 3)), "
+        "POLYGON ((2 2, 2 4, 4 4, 4 2, 2 2)))";
+    std::string b = "POLYGON ((1 1, 1 9, 9 9, 9 1, 1 1))";
+
+    checkCoversCoveredBy(a, b, false);
+    checkContainsWithin(a, b, false);
+    checkRelate(a, b, "2121F12F2");
+    checkRelate(b, a, "2121FF212");
+    checkRelate(aRot, b, "2121F12F2");
+}
+
+// Overlapping polygons in target collection whose initial vertices lie inside each other.
+template<>
+template<>
+void object::test<30> ()
+{
+    std::string a = "GEOMETRYCOLLECTION (POINT (3 3), LINESTRING (7 7, 8 8))";
+    std::string b = "GEOMETRYCOLLECTION ("
+        "POLYGON ((4 4, 4 0, 0 0, 0 4, 4 4)), "
+        "POLYGON ((2 2, 2 6, 6 6, 6 2, 2 2)))";
+    std::string bRot = "GEOMETRYCOLLECTION ("
+        "POLYGON ((0 0, 0 4, 4 4, 4 0, 0 0)), "
+        "POLYGON ((2 2, 2 6, 6 6, 6 2, 2 2)))";
+
+    checkRelate(a, b, "0F1FF0212");
+    checkRelate(b, a, "0F2FF1102");
+    checkRelate(a, bRot, "0F1FF0212");
+}
 
 } // namespace tut
