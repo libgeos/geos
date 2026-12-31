@@ -248,6 +248,9 @@ PolygonHoleJoiner::findHoleTouchIndex(const CoordinateSequence& holeCoords)
 void
 PolygonHoleJoiner::joinNonTouchingHole(const CoordinateSequence& holeCoords)
 {
+    if (holeCoords.size() < 2) {
+        return;
+    }
     std::size_t holeJoinIndex = findLowestLeftVertexIndex(holeCoords);
     const Coordinate& holeJoinCoord = holeCoords.getAt(holeJoinIndex);
     const Coordinate& joinCoord = findJoinableVertex(holeJoinCoord);
