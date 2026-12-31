@@ -20,6 +20,7 @@
 #include <geos/noding/SegmentString.h>
 #include <geos/noding/NodedSegmentString.h>
 #include <geos/algorithm/LineIntersector.h>
+#include <geos/algorithm/PointLocation.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/util.h>
 
@@ -27,6 +28,38 @@ using namespace geos::geom;
 
 namespace geos {
 namespace noding { // geos.noding
+
+// Rounding a proper intersection to a representable coordinate can put it
+// on a neighbouring segment that did not intersect the other input segment.
+static void
+addAdjacentNodes(NodedSegmentString& edge, std::size_t segmentIndex,
+                 const CoordinateXYZM& p)
+{
+    if (edge.size() == 2) {
+        return;
+    }
+    const auto last = edge.size() - 2;
+    auto addIfOnSegment = [&](std::size_t index) {
+        const auto& start = edge.getCoordinate<CoordinateXY>(index);
+        const auto& end = edge.getCoordinate<CoordinateXY>(index + 1);
+        if (algorithm::PointLocation::isOnSegment(p, start, end)) {
+            edge.addIntersection(p, index);
+        }
+    };
+
+    if (segmentIndex > 0) {
+        addIfOnSegment(segmentIndex - 1);
+    }
+    else if (edge.isClosed()) {
+        addIfOnSegment(last);
+    }
+    if (segmentIndex < last) {
+        addIfOnSegment(segmentIndex + 1);
+    }
+    else if (edge.isClosed()) {
+        addIfOnSegment(0);
+    }
+}
 
 /*private*/
 bool
@@ -102,6 +135,8 @@ IntersectionAdder::processIntersections(
         ee1->addIntersections(&li, segIndex1, 1);
 
         if(li.isProper()) {
+            addAdjacentNodes(*ee0, segIndex0, li.getIntersection(0));
+            addAdjacentNodes(*ee1, segIndex1, li.getIntersection(0));
             numProperIntersections++;
             //Debug.println(li.toString());
             //Debug.println(li.getIntersection(0));

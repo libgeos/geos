@@ -728,5 +728,26 @@ void object::test<35>()
     ensure_equals(static_cast<const Polygon*>(buffered.get())->getNumInteriorRing(), 0u);
 }
 
+// A rounded intersection near a mitre corner falls on the following segment.
+// https://github.com/libgeos/geos/issues/1642
+template<>
+template<>
+void object::test<37>()
+{
+    auto geom = wktreader.read("POLYGON ((412296.71017229464 3756111.8093616399,"
+                               "412346.30981545645 3756094.917046594,"
+                               "412298.91675710306 3756095.3212517826,"
+                               "412298.9213520831 3756095.2999999998,"
+                               "412296.79031482688 3756095.2999999998,"
+                               "412296.71017229464 3756111.8093616399))");
+    BufferParameters params;
+    params.setJoinStyle(BufferParameters::JOIN_MITRE);
+    params.setMitreLimit(2);
+    ensure(geom->isValid());
+    auto buffered = BufferOp::bufferOp(geom.get(), 2, params);
+    ensure(buffered->isValid());
+    ensure(buffered->covers(geom.get()));
+}
+
 
 } // namespace tut

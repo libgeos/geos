@@ -4,6 +4,8 @@
 #include <tut/tut.hpp>
 #include <utility.h>
 // geos
+#include <geos/algorithm/LineIntersector.h>
+#include <geos/noding/IntersectionAdder.h>
 #include <geos/io/WKTReader.h>
 #include <geos/noding/NodedSegmentString.h>
 #include <geos/noding/SegmentString.h>
@@ -303,6 +305,56 @@ void object::test<6>
   }
 
 
+
+// The exact intersection (1, 0.25) rounds onto the following segment.
+template<>
+template<>
+void object::test<7>()
+{
+    auto crossing = makeSegmentString(r.read("LINESTRING (-5 1, 11 -1)")->getCoordinates());
+    auto line = makeSegmentString(r.read("LINESTRING (-2 1, 2 0, 0 0)")->getCoordinates());
+    geos::geom::PrecisionModel pm(1.0);
+    geos::algorithm::LineIntersector intersector(&pm);
+    geos::noding::IntersectionAdder adder(intersector);
+    adder.processIntersections(crossing.get(), 0, line.get(), 0);
+
+    std::vector<std::unique_ptr<SegmentString>> edges;
+    line->getNodeList().addSplitEdges(edges);
+    auto result = toLines(edges, GeometryFactory::getDefaultInstance());
+    auto expected = r.read("MULTILINESTRING ((-2 1, 1 0), (1 0, 2 0), (2 0, 1 0), (1 0, 0 0))");
+    ensure_equals_exact_geometry(result.get(), expected.get());
+}
+
+// Preserve the original bend's ordinates when a rounded node splits both adjacent segments.
+template<>
+template<>
+void object::test<8>()
+{
+    using geos::noding::NodedSegmentString;
+    auto crossingGeom = r.read("LINESTRING ZM (-5 1 6 17, 11 -1 6 17)");
+    auto lineGeom = r.read("LINESTRING ZM (-2 1 6 17, 2 0 6 17, 0 0 6 17)");
+    NodedSegmentString crossing(crossingGeom->getCoordinates(), true, true, nullptr);
+    NodedSegmentString line(lineGeom->getCoordinates(), true, true, nullptr);
+    geos::geom::PrecisionModel pm(1.0);
+    geos::algorithm::LineIntersector intersector(&pm);
+    geos::noding::IntersectionAdder adder(intersector);
+    adder.processIntersections(&crossing, 0, &line, 0);
+
+    std::vector<std::unique_ptr<geos::noding::SegmentString>> edges;
+    line.getNodeList().addSplitEdges(edges);
+    bool sawBend = false;
+    for (const auto& edge : edges) {
+        const auto& coords = *edge->getCoordinates();
+        for (std::size_t i = 0; i < coords.size(); ++i) {
+            if (coords.getX(i) == 2 && coords.getY(i) == 0) {
+                sawBend = true;
+                ensure("bend retains its Z", coords.getZ(i) == 6.0);
+                ensure("bend retains its M", coords.getM(i) == 17.0);
+            }
+        }
+    }
+    ensure("bend is present in split output", sawBend);
+}
 
 // TODO: test getting noded substrings
 //  template<>
