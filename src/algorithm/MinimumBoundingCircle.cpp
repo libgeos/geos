@@ -31,6 +31,7 @@
 #include <geos/util/GEOSException.h>
 #include <geos/util.h>
 
+#include <algorithm>
 #include <cmath>  // sqrt
 #include <memory> // for unique_ptr
 #include <typeinfo>
@@ -59,55 +60,107 @@ MinimumBoundingCircle::getCircle()
     return centrePoint->buffer(radius);
 }
 
+static std::vector<CoordinateXY>
+hullVertices(const Geometry& convexHull)
+{
+    std::vector<CoordinateXY> pts;
+    convexHull.getCoordinates()->toVector(pts);
+    if (pts.size() > 1 && pts.front().equals2D(pts.back())) {
+        pts.pop_back();
+    }
+    return pts;
+}
+
 /*public*/
 std::unique_ptr<Geometry>
 MinimumBoundingCircle::getMaximumDiameter()
 {
-    compute();
-    std::size_t len = 2;
-    switch(extremalPts.size()) {
-        case 0:
-            return input->getFactory()->createLineString();
-        case 1:
-            return std::unique_ptr<Geometry>(input->getFactory()->createPoint(centre));
-        case 2: {
-            auto cs = detail::make_unique<CoordinateSequence>(len, input->hasZ(), input->hasM(), false);
-            cs->setAt(extremalPts.front(), 0);
-            cs->setAt(extremalPts.back(), 1);
-            return input->getFactory()->createLineString(std::move(cs));
-        }
-        default: {
-            const auto& fp = farthestPoints(extremalPts);
-            auto cs = detail::make_unique<CoordinateSequence>(len, input->hasZ(), input->hasM(), false);
-            cs->setAt(fp.front(), 0);
-            cs->setAt(fp.back(), 1);
-            return input->getFactory()->createLineString(std::move(cs));
-        }
+    // Both diameter methods have the same result for empty or single-point inputs.
+    if (input->getNumPoints() <= 1) {
+        return getDiameter();
     }
 
+    // A farthest pair lies on the convex hull, but an endpoint can be
+    // strictly inside the circle and absent from its defining points.
+    const auto* factory = input->getFactory();
+    const auto pts = hullVertices(*input->convexHull());
+    if (pts.empty()) {
+        return factory->createLineString();
+    }
+    if (pts.size() == 1) {
+        return std::unique_ptr<Geometry>(factory->createPoint(pts.front()));
+    }
+
+    const auto pair = farthestPoints(pts);
+    auto cs = detail::make_unique<CoordinateSequence>(2, input->hasZ(), input->hasM(), false);
+    cs->setAt(pair.front(), 0);
+    cs->setAt(pair.back(), 1);
+    return factory->createLineString(std::move(cs));
 }
 
 /* private */
 std::vector<CoordinateXY>
-MinimumBoundingCircle::farthestPoints(std::vector<CoordinateXY>& pts)
+MinimumBoundingCircle::farthestPoints(const std::vector<CoordinateXY>& pts)
 {
-    std::vector<CoordinateXY> fp;
-    double dist01 = pts[0].distance(pts[1]);
-    double dist12 = pts[1].distance(pts[2]);
-    double dist20 = pts[2].distance(pts[0]);
-    if (dist01 >= dist12 && dist01 >= dist20) {
-        fp.push_back(pts[0]);
-        fp.push_back(pts[1]);
-        return fp;
+    const std::size_t n = pts.size();
+    if (n == 2) {
+        return pts;
     }
-    if (dist12 >= dist01 && dist12 >= dist20) {
-        fp.push_back(pts[1]);
-        fp.push_back(pts[2]);
-        return fp;
+
+    double maxDistance = -1;
+    std::vector<CoordinateXY> pair(2);
+    auto consider = [&](const CoordinateXY& a, const CoordinateXY& b) {
+        const double distance = std::hypot(a.x - b.x, a.y - b.y);
+        if (distance > maxDistance) {
+            pair[0] = a;
+            pair[1] = b;
+            maxDistance = distance;
+        }
+    };
+
+    // Check small hulls directly (at most 120 pairs) to avoid the
+    // overhead of comparing edge directions.
+    if (n <= 16) {
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t k = i + 1; k < n; ++k) {
+                consider(pts[i], pts[k]);
+            }
+        }
+        return pair;
     }
-    fp.push_back(pts[2]);
-    fp.push_back(pts[0]);
-    return fp;
+
+    // Scale each direction before taking a cross product so that the
+    // magnitude of an edge does not affect the comparison.
+    auto direction = [&](std::size_t i) {
+        const auto& a = pts[i % n];
+        const auto& b = pts[(i + 1) % n];
+        const double dx = b.x - a.x;
+        const double dy = b.y - a.y;
+        const double scale = std::max(std::abs(dx), std::abs(dy));
+        return CoordinateXY(dx / scale, dy / scale);
+    };
+
+    // Rotating calipers. As an edge advances around the clockwise hull,
+    // the opposite vertex advances in the same direction.
+    std::size_t j = 1;
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto edge = direction(i);
+        auto turn = [&](std::size_t k) {
+            const auto other = direction(k);
+            return edge.x * other.y - edge.y * other.x;
+        };
+
+        while (true) {
+            consider(pts[i], pts[j % n]);
+            consider(pts[(i + 1) % n], pts[j % n]);
+            // Include both opposite vertices when the edges are parallel.
+            if (j + 1 == i + n || turn(j) > 0) {
+                break;
+            }
+            ++j;
+        }
+    }
+    return pair;
 }
 
 /*public*/
@@ -219,14 +272,7 @@ MinimumBoundingCircle::computeCirclePoints()
      */
     std::unique_ptr<Geometry> convexHull(input->convexHull());
 
-    std::unique_ptr<CoordinateSequence> cs(convexHull->getCoordinates());
-    std::vector<CoordinateXY> pts;
-    cs->toVector(pts);
-
-    // strip duplicate final point, if any
-    if (pts.size() > 1 && pts.front().equals2D(pts.back())) {
-        pts.pop_back();
-    }
+    auto pts = hullVertices(*convexHull);
 
     /*
      * Optimization for the trivial case where the CH has fewer than 3 points
