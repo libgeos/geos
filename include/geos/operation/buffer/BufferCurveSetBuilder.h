@@ -118,9 +118,11 @@ private:
 
     void addLineString(const geom::LineString* line);
 
-    void addPolygon(const geom::Polygon* p);
+    void addPolygon(const geom::Polygon* p, double bufferDistance);
 
-    void addLinearRingSides(const geom::CoordinateSequence* coord, double p_distance);
+    void addNonSimpleRing(const geom::LineString& ring, double bufferDistance);
+
+    void addLinearRingSides(const geom::LineString& ring, double p_distance);
 
     /**
      * Add an offset curve for a polygon ring.
