@@ -369,6 +369,7 @@ private:
     void createRings(const Polygon* poly, std::vector<CoverageRing*>& rings);
 
     void addRing(
+        const Polygon* poly,
         const LinearRing* ring,
         bool isShell,
         std::vector<CoverageRing*>& rings);

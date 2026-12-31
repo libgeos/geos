@@ -46,6 +46,7 @@ class GEOS_DLL CoverageRing : public noding::BasicSegmentString {
 private:
 
     // Members
+    const Polygon* m_polygon = nullptr;
     bool m_isInteriorOnRight;
     std::vector<bool> m_isInvalid;
     std::vector<bool> m_isMatched;
@@ -81,6 +82,9 @@ public:
     CoverageRing(const std::shared_ptr<const CoordinateSequence>& pts, bool interiorOnRight);
 
     CoverageRing(const LinearRing* ring, bool isShell);
+
+    const Polygon* getPolygon() const { return m_polygon; }
+    void setPolygon(const Polygon* poly) { m_polygon = poly; }
 
     geom::Envelope getEnvelope(std::size_t start, std::size_t end);
 

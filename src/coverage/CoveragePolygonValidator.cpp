@@ -362,24 +362,27 @@ CoveragePolygonValidator::createRings(
     std::vector<CoverageRing*>& rings)
 {
     // Create exterior shell ring
-    addRing( poly->getExteriorRing(), true, rings);
+    addRing(poly, poly->getExteriorRing(), true, rings);
 
     // Create hole rings
     for (std::size_t i = 0; i < poly->getNumInteriorRing(); i++) {
-        addRing( poly->getInteriorRingN(i), false, rings);
+        addRing(poly, poly->getInteriorRingN(i), false, rings);
     }
 }
 
 /* private */
 void
 CoveragePolygonValidator::addRing(
+    const Polygon* poly,
     const LinearRing* ring,
     bool isShell,
     std::vector<CoverageRing*>& rings)
 {
     if (ring->isEmpty())
         return;
-    rings.push_back(createRing(ring, isShell));
+    CoverageRing* covRing = createRing(ring, isShell);
+    covRing->setPolygon(poly);
+    rings.push_back(covRing);
 }
 
 /* private */
