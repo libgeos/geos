@@ -242,6 +242,24 @@ MinimumBoundingCircle::computeCirclePoints()
     // find a point Q such that the angle that PQ makes with the x-axis is minimal
     CoordinateXY Q = pointWitMinAngleWithX(pts, P);
 
+    // With a very short baseline, subtracting the directions to P and Q
+    // at a distant vertex can lose most of the significant digits. Any
+    // hull edge is a valid starting segment, so use the longest in this case.
+    const double diameter = convexHull->getEnvelopeInternal()->getDiameter();
+    if (P.distance(Q) <= std::sqrt(DoubleEpsilon) * diameter) {
+        P = pts.back();
+        Q = pts.front();
+        double maxLengthSq = P.distanceSquared(Q);
+        for (std::size_t i = 1; i < pts.size(); ++i) {
+            const double lengthSq = pts[i - 1].distanceSquared(pts[i]);
+            if (lengthSq > maxLengthSq) {
+                P = pts[i - 1];
+                Q = pts[i];
+                maxLengthSq = lengthSq;
+            }
+        }
+    }
+
     /*
      * Iterate over the remaining points to find
      * a pair or triplet of points which determine the minimal circle.

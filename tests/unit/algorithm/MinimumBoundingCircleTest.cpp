@@ -244,5 +244,28 @@ void object::test<10>
         3.60555);
 }
 
+template<>
+template<>
+void object::test<11>()
+{
+    set_test_name("Nearly coincident points on the lowest hull edge");
+    Coordinate c(2.8, 3.05);
+    doMinimumBoundingCircleTest(
+        "MULTIPOINT ((1.7 1.3), (1.7 2.6), (3.9 4.8), (1.7000000000000002 1.3))",
+        "MULTIPOINT ((1.7 1.3), (3.9 4.8))",
+        c,
+        2.0670026608594387);
+}
+
+template<>
+template<>
+void object::test<12>()
+{
+    set_test_name("Maximum diameter for well-separated points on a circle");
+    geom = reader.read("MULTIPOINT ((4 -3), (-5 0), (-4 3), (-3 4))");
+    MinimumBoundingCircle mbc(geom.get());
+    ensure_equals("maximum diameter", mbc.getMaximumDiameter()->getLength(), 10.0, 1e-12);
+}
+
 } // namespace tut
 
