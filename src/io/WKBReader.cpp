@@ -57,15 +57,7 @@ using namespace geos::geom;
 namespace geos {
 namespace io { // geos.io
 
-namespace {
-// Element counts in WKB are untrusted.  minMemSize() bounds a single
-// count by the remaining input, but nested collections each reuse
-// (almost) the same remaining bytes, so sizing a vector from the
-// claimed count lets depth multiply the allocation far beyond the
-// input size.  Grow child vectors as elements are actually read,
-// reserving only a bounded amount up front.
 constexpr std::uint32_t MAX_RESERVE = 1024;
-} // anonymous namespace
 
 WKBReader::WKBReader(geom::GeometryFactory const& f)
     : factory(f)

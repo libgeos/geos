@@ -26,6 +26,8 @@
 #include <memory>
 #include <cstdint>
 
+#include "utility.h"
+
 namespace tut {
 //
 // Test Group
@@ -997,8 +999,7 @@ void object::test<41>()
 // sized by the claimed count at every nesting level.
 template<>
 template<>
-void object::test<42>()
-{
+void object::test<42>() {
     set_test_name("nested GeometryCollection with inflated child counts");
 
     std::string wkb;
@@ -1010,38 +1011,34 @@ void object::test<42>()
     // 99 nested GeometryCollections, each claiming 100000 children,
     // padded so each count passes the remaining-input size check.
     for(int depth = 0; depth < 99; depth++) {
-        wkb.push_back('\x01');
-        appendU32(7);      // GeometryCollection
+        wkb.push_back(geos::io::WKBConstants::wkbNDR);
+        appendU32(geos::io::WKBConstants::wkbGeometryCollection);
         appendU32(100000);
     }
-    wkb.append(1024 * 1024, '\0');
+    wkb.append(1024 * 1024, '\0'); // padding
 
-    geos::io::WKBReader reader;
-    ensure_THROW(reader.read(
+    ensure_THROW(wkbreader.read(
                      reinterpret_cast<const unsigned char*>(wkb.data()),
                      wkb.size()),
                  geos::io::ParseException);
+}
 
+template<>
+template<>
+void object::test<43>()
+{
     // A valid collection larger than the reserve cap still parses.
-    std::string valid;
-    auto appendValidU32 = [&valid](std::uint32_t v) {
-        for(int i = 0; i < 4; i++) {
-            valid.push_back(static_cast<char>((v >> (8 * i)) & 0xff));
-        }
-    };
-    valid.push_back('\x01');
-    appendValidU32(7);
-    appendValidU32(2000);
-    for(int i = 0; i < 2000; i++) {
-        valid.push_back('\x01');
-        appendValidU32(1); // Point
-        double xy[2] = {static_cast<double>(i), static_cast<double>(i)};
-        valid.append(reinterpret_cast<const char*>(xy), sizeof(xy));
+    std::vector<std::unique_ptr<Geometry>> points(2000);
+    for (std::size_t i = 0; i < points.size(); i++) {
+        geos::geom::CoordinateXY c{static_cast<double>(i), static_cast<double>(i)};
+        points[i] = gf->createPoint(c);
     }
-    GeomPtr g(reader.read(
-                  reinterpret_cast<const unsigned char*>(valid.data()),
-                  valid.size()));
-    ensure_equals(g->getNumGeometries(), std::size_t(2000));
+    auto coll = gf->createGeometryCollection(std::move(points));
+    std::stringstream ss;
+    xdrwkbwriter.write(*coll, ss);
+
+    auto coll2 = wkbreader.read(ss);
+    ensure_equals_exact_geometry(static_cast<const Geometry*>(coll.get()), coll2.get());
 }
 
 } // namespace tut
