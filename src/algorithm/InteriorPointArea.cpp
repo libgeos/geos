@@ -175,6 +175,8 @@ private:
 
     void scanRing(const LinearRing& ring, std::vector<double>& crossings)
     {
+        if (ring.isEmpty())
+            return;
         // skip rings which don't cross scan line
         if (! intersectsHorizontalLine(ring.getEnvelopeInternal(), interiorPointY))
             return;
