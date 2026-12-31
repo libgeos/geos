@@ -48,8 +48,6 @@ private:
 
     bool covers(const LinearRing& shellA, const LinearRing& shellB);
 
-    bool isPointInRing(const LinearRing& shell, const LinearRing& shellRing);
-
     static void extractShellRings(const Geometry& polygons, std::vector<const LinearRing*>& shells);
 
     static bool envelopeAreaComparator(

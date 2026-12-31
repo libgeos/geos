@@ -18,8 +18,10 @@
 #include <geos/triangulate/tri/Tri.h>
 
 #include <set>
-#include <deque>
+#include <functional>
 #include <map>
+#include <array>
+#include <vector>
 
 namespace geos {
 namespace geom {
@@ -47,11 +49,12 @@ namespace hull {      // geos::algorithm::hull
 /**
  * Constructs a concave hull of a set of polygons, respecting
  * the polygons as constraints.
- * A concave hull is a possibly non-convex polygon containing all the input polygons.
- * A given set of polygons has a sequence of hulls of increasing concaveness,
- * determined by a numeric target parameter.
- * The computed hull "fills the gap" between the polygons,
- * and does not intersect their interior.
+ * A concave hull is a possibly non-convex polygon containing all the input
+ * polygons. A given set of polygons has a sequence of hulls of increasing
+ * concaveness, determined by a numeric target parameter. The computed hull
+ * "fills the gap" between the polygons, and does not intersect their interior.
+ * Outer input polygons remain connected, including when tight boundaries or
+ * holes are requested.
  *
  * The concave hull is constructed by removing the longest outer edges
  * of the Delaunay Triangulation of the space between the polygons,
@@ -61,9 +64,10 @@ namespace hull {      // geos::algorithm::hull
  *  * Maximum Edge Length - the length of the longest edge between the polygons is no larger
  *    than this value.
  *  * Maximum Edge Length Ratio - determine the Maximum Edge Length
- *    as a fraction of the difference between the longest and shortest edge lengths
- *    between the polygons. This normalizes the Maximum Edge Length to be scale-free.
- *    A value of 1 produces the convex hull; a value of 0 produces the original polygons.
+ *    as a fraction of the difference between the longest and shortest edge
+ *    lengths between the polygons. This normalizes the Maximum Edge Length to be
+ *    scale-free. A value of 1 produces the convex hull; a value of 0 produces
+ *    the most concave hull that keeps the outer input polygons connected.
  *
  * The preferred criterion is the Maximum Edge Length Ratio, since it is
  * scale-free and local (so that no assumption needs to be made about the
@@ -106,22 +110,39 @@ private:
     bool isHolesAllowed;
     bool isTight;
 
+    struct BorderCandidate {
+        Tri* tri;
+        TriIndex edge;
+    };
+
     std::set<Tri*> hullTris;
-    std::deque<Tri*> borderTriQue;
+    // Exposed edges and hole seeds, longest first.
+    std::multimap<double, BorderCandidate, std::greater<double>> borderEdgeMap;
     std::vector<const LinearRing*> polygonRings;
     TriList<Tri> triList;
 
-    /**
-    * Records the edge index of the longest border edge for border tris,
-    * so it can be tested for length and possible removal.
-    */
-    std::map<Tri*, TriIndex> borderEdgeMap;
+    bool hasNodedEdges = false;
+
+    // Triangle nodes come first, followed by one node for each outer shell.
+    std::map<Tri*, std::size_t> triIndices;
+    std::vector<std::array<std::size_t, 3>> triNeighbors;
+    std::vector<std::vector<std::size_t>> polygonTriangles;
+    std::vector<bool> active;
+    std::vector<std::size_t> visitEpoch;
+    std::vector<std::size_t> visitQueue;
+    std::size_t connectivityEpoch = 0;
 
     /* Methods */
 
     std::unique_ptr<Geometry> createEmptyHull();
 
     void buildHullTris();
+
+    void indexTriangles(const LinearRing* frameShell, bool queueConvexHullBorder = false);
+
+    bool areOuterPolygonsConnected();
+
+    void triangulateConvexHullGap();
 
     /**
     * Creates a rectangular "frame" around the input polygons,
@@ -132,10 +153,12 @@ private:
     * triangulation of the space around and between the input polygons.
     *
     * @param polygonsEnv
+    * @param expandFactor
     * @return the frame polygon
     */
     std::unique_ptr<Polygon> createFrame(
-        const Envelope* polygonsEnv);
+        const Envelope* polygonsEnv,
+        int expandFactor = FRAME_EXPAND_FACTOR);
 
     double computeTargetEdgeLength(
         TriList<Tri>& triList,
@@ -164,15 +187,7 @@ private:
 
     void removeBorderTris();
 
-    void removeHoleTris();
-
-    Tri* findHoleSeedTri() const;
-
-    bool isHoleSeedTri(const Tri* tri) const;
-
-    bool isBorderTri(const Tri* tri) const;
-
-    bool isRemovable(const Tri* tri) const;
+    bool isConnecting(Tri* tri);
 
     /**
     * Tests whether a triangle touches a single polygon at all vertices.
@@ -303,7 +318,8 @@ public:
     * Sets the target maximum edge length for the concave hull.
     * The length value must be zero or greater.
     *
-    *   * The value 0.0 produces the input polygons.
+    *   * The value 0.0 produces the most concave hull that keeps the outer
+    *     input polygons connected.
     *   * Larger values produce less concave results.
     * Above a certain large value the result is the convex hull of the input.
     *
@@ -323,7 +339,8 @@ public:
     * the shortest and longest distances between the input polygons.)
     * It is a value in the range 0 to 1.
     *
-    *   * The value 0.0 produces the original input polygons.
+    *   * The value 0.0 produces the most concave hull that keeps the outer
+    *     input polygons connected.
     *   * The value 1.0 produces the convex hull.
     *
     * @param edgeLengthRatio a length factor value between 0 and 1

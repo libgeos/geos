@@ -14,13 +14,12 @@
  **********************************************************************/
 
 #include <geos/algorithm/hull/OuterShellsExtracter.h>
-#include <geos/algorithm/PointLocation.h>
 #include <geos/geom/Polygon.h>
-#include <geos/geom/Coordinate.h>
+#include <geos/geom/util/PolygonExtracter.h>
+#include <geos/operation/valid/PolygonTopologyAnalyzer.h>
+#include <geos/util/IllegalArgumentException.h>
 
-using geos::algorithm::PointLocation;
 using geos::geom::Polygon;
-using geos::geom::CoordinateXY;
 
 namespace geos {
 namespace algorithm {
@@ -91,29 +90,27 @@ OuterShellsExtracter::covers(const LinearRing& shellA, const LinearRing& shellB)
     //-- if shellB envelope is not covered then shell is not covered
     if (! shellA.getEnvelopeInternal()->covers(shellB.getEnvelopeInternal()))
       return false;
-    //-- if a shellB point lies inside shellA, shell is covered (since shells do not overlap)
-    if (isPointInRing(shellB, shellA))
-      return true;
-    return false;
-}
-
-bool 
-OuterShellsExtracter::isPointInRing(const LinearRing& shell, const LinearRing& shellRing)
-{
-    //TODO: optimize this with cached index
-    const CoordinateXY* pt = shell.getCoordinate();
-    return PointLocation::isInRing(*pt, shellRing.getCoordinatesRO());
+    // At a shared vertex, use the incident segment to distinguish touching from nesting.
+    return operation::valid::PolygonTopologyAnalyzer::isRingNested(&shellB, &shellA);
 }
 
 void 
 OuterShellsExtracter::extractShellRings(const Geometry& polygons, std::vector<const LinearRing*>& shells)
 {
     shells.clear();
-    for (std::size_t i = 0; i < polygons.getNumGeometries(); i++) {
-        const Geometry* consGeom = polygons.getGeometryN(i);
-        const Polygon* consPoly = static_cast<const Polygon*>(consGeom);
-        const LinearRing* lr = consPoly->getExteriorRing();
-        shells.push_back(lr);
+    std::vector<const Polygon*> parts;
+    geom::util::PolygonExtracter::getPolygons(polygons, parts);
+    for (const Polygon* part : parts) {
+        if (part->isEmpty()) {
+            continue;
+        }
+        const LinearRing* ring = part->getExteriorRing();
+        // At a common vertex the nesting test needs a distinct neighbour.
+        const auto* env = ring->getEnvelopeInternal();
+        if (env->getWidth() == 0 && env->getHeight() == 0) {
+            throw util::IllegalArgumentException("Collapsed polygon in hull input");
+        }
+        shells.push_back(ring);
     }
 }
 
