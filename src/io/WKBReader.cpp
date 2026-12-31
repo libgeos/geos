@@ -39,6 +39,7 @@
 #include <geos/geom/PrecisionModel.h>
 #include <geos/util.h>
 
+#include <algorithm>
 #include <array>
 #include <iomanip>
 #include <ostream>
@@ -55,6 +56,8 @@ using namespace geos::geom;
 
 namespace geos {
 namespace io { // geos.io
+
+constexpr std::uint32_t MAX_RESERVE = 1024;
 
 WKBReader::WKBReader(geom::GeometryFactory const& f)
     : factory(f)
@@ -443,10 +446,11 @@ WKBReader::readCompoundCurve()
     auto numCurves = dis.readUnsigned();
     minMemSize(GEOS_COMPOUNDCURVE, numCurves);
 
-    std::vector<std::unique_ptr<SimpleCurve>> curves(numCurves);
+    std::vector<std::unique_ptr<SimpleCurve>> curves;
+    curves.reserve(std::min(numCurves, MAX_RESERVE));
 
     for (std::uint32_t i = 0; i < numCurves; i++) {
-        curves[i] = readChild<SimpleCurve>();
+        curves.push_back(readChild<SimpleCurve>());
     }
 
     return factory.createCompoundCurve(std::move(curves));
@@ -471,9 +475,10 @@ WKBReader::readPolygon()
     }
 
     if(numRings > 1) {
-        std::vector<std::unique_ptr<LinearRing>> holes(numRings - 1);
+        std::vector<std::unique_ptr<LinearRing>> holes;
+        holes.reserve(std::min(numRings - 1, MAX_RESERVE));
         for(uint32_t i = 0; i < numRings - 1; i++) {
-            holes[i] = readLinearRing();
+            holes.push_back(readLinearRing());
         }
 
         return factory.createPolygon(std::move(shell), std::move(holes));
@@ -499,9 +504,10 @@ WKBReader::readCurvePolygon()
     auto shell = readChild<Curve>();
 
     if(numRings > 1) {
-        std::vector<std::unique_ptr<Curve>> holes(numRings - 1);
+        std::vector<std::unique_ptr<Curve>> holes;
+        holes.reserve(std::min(numRings - 1, MAX_RESERVE));
         for(uint32_t i = 0; i < numRings - 1; i++) {
-            holes[i] = readChild<Curve>();
+            holes.push_back(readChild<Curve>());
         }
 
         return factory.createCurvePolygon(std::move(shell), std::move(holes));
@@ -515,10 +521,11 @@ WKBReader::readMultiPoint()
 {
     uint32_t numGeoms = dis.readUnsigned();
     minMemSize(GEOS_MULTIPOINT, numGeoms);
-    std::vector<std::unique_ptr<Geometry>> geoms(numGeoms);
+    std::vector<std::unique_ptr<Geometry>> geoms;
+    geoms.reserve(std::min(numGeoms, MAX_RESERVE));
 
     for(uint32_t i = 0; i < numGeoms; i++) {
-        geoms[i] = readChild<Point>();
+        geoms.push_back(readChild<Point>());
     }
 
     return factory.createMultiPoint(std::move(geoms));
@@ -529,10 +536,11 @@ WKBReader::readMultiLineString()
 {
     uint32_t numGeoms = dis.readUnsigned();
     minMemSize(GEOS_MULTILINESTRING, numGeoms);
-    std::vector<std::unique_ptr<Geometry>> geoms(numGeoms);
+    std::vector<std::unique_ptr<Geometry>> geoms;
+    geoms.reserve(std::min(numGeoms, MAX_RESERVE));
 
     for(uint32_t i = 0; i < numGeoms; i++) {
-        geoms[i] = readChild<LineString>();
+        geoms.push_back(readChild<LineString>());
     }
 
     return factory.createMultiLineString(std::move(geoms));
@@ -543,10 +551,11 @@ WKBReader::readMultiPolygon()
 {
     uint32_t numGeoms = dis.readUnsigned();
     minMemSize(GEOS_MULTIPOLYGON, numGeoms);
-    std::vector<std::unique_ptr<Geometry>> geoms(numGeoms);
+    std::vector<std::unique_ptr<Geometry>> geoms;
+    geoms.reserve(std::min(numGeoms, MAX_RESERVE));
 
     for(uint32_t i = 0; i < numGeoms; i++) {
-        geoms[i] = readChild<Polygon>();
+        geoms.push_back(readChild<Polygon>());
     }
 
     return factory.createMultiPolygon(std::move(geoms));
@@ -557,10 +566,11 @@ WKBReader::readMultiCurve()
 {
     uint32_t numGeoms = dis.readUnsigned();
     minMemSize(GEOS_MULTICURVE, numGeoms);
-    std::vector<std::unique_ptr<Curve>> geoms(numGeoms);
+    std::vector<std::unique_ptr<Curve>> geoms;
+    geoms.reserve(std::min(numGeoms, MAX_RESERVE));
 
     for(uint32_t i = 0; i < numGeoms; i++) {
-        geoms[i] = readChild<Curve>();
+        geoms.push_back(readChild<Curve>());
     }
 
     return factory.createMultiCurve(std::move(geoms));
@@ -571,10 +581,11 @@ WKBReader::readMultiSurface()
 {
     uint32_t numGeoms = dis.readUnsigned();
     minMemSize(GEOS_MULTISURFACE, numGeoms);
-    std::vector<std::unique_ptr<Surface>> geoms(numGeoms);
+    std::vector<std::unique_ptr<Surface>> geoms;
+    geoms.reserve(std::min(numGeoms, MAX_RESERVE));
 
     for(uint32_t i = 0; i < numGeoms; i++) {
-        geoms[i] = readChild<Surface>();
+        geoms.push_back(readChild<Surface>());
     }
 
     return factory.createMultiSurface(std::move(geoms));
@@ -585,10 +596,11 @@ WKBReader::readGeometryCollection()
 {
     uint32_t numGeoms = dis.readUnsigned();
     minMemSize(GEOS_GEOMETRYCOLLECTION, numGeoms);
-    std::vector<std::unique_ptr<Geometry>> geoms(numGeoms);
+    std::vector<std::unique_ptr<Geometry>> geoms;
+    geoms.reserve(std::min(numGeoms, MAX_RESERVE));
 
     for(uint32_t i = 0; i < numGeoms; i++) {
-        geoms[i] = readGeometry();
+        geoms.push_back(readGeometry());
     }
 
     return factory.createGeometryCollection(std::move(geoms));

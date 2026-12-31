@@ -24,6 +24,9 @@
 #include <sstream>
 #include <string>
 #include <memory>
+#include <cstdint>
+
+#include "utility.h"
 
 namespace tut {
 //
@@ -990,5 +993,52 @@ void object::test<41>()
     }
 }
 
-} // namespace tut
 
+// Nested collections claiming far more children than are present must
+// fail with a parse error rather than pre-allocating a child vector
+// sized by the claimed count at every nesting level.
+template<>
+template<>
+void object::test<42>() {
+    set_test_name("nested GeometryCollection with inflated child counts");
+
+    std::string wkb;
+    auto appendU32 = [&wkb](std::uint32_t v) {
+        for(int i = 0; i < 4; i++) {
+            wkb.push_back(static_cast<char>((v >> (8 * i)) & 0xff));
+        }
+    };
+    // 99 nested GeometryCollections, each claiming 100000 children,
+    // padded so each count passes the remaining-input size check.
+    for(int depth = 0; depth < 99; depth++) {
+        wkb.push_back(geos::io::WKBConstants::wkbNDR);
+        appendU32(geos::io::WKBConstants::wkbGeometryCollection);
+        appendU32(100000);
+    }
+    wkb.append(1024 * 1024, '\0'); // padding
+
+    ensure_THROW(wkbreader.read(
+                     reinterpret_cast<const unsigned char*>(wkb.data()),
+                     wkb.size()),
+                 geos::io::ParseException);
+}
+
+template<>
+template<>
+void object::test<43>()
+{
+    // A valid collection larger than the reserve cap still parses.
+    std::vector<std::unique_ptr<Geometry>> points(2000);
+    for (std::size_t i = 0; i < points.size(); i++) {
+        geos::geom::CoordinateXY c{static_cast<double>(i), static_cast<double>(i)};
+        points[i] = gf->createPoint(c);
+    }
+    auto coll = gf->createGeometryCollection(std::move(points));
+    std::stringstream ss;
+    xdrwkbwriter.write(*coll, ss);
+
+    auto coll2 = wkbreader.read(ss);
+    ensure_equals_exact_geometry(static_cast<const Geometry*>(coll.get()), coll2.get());
+}
+
+} // namespace tut
