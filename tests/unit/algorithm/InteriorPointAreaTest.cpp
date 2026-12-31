@@ -75,5 +75,20 @@ void object::test<1>
     ensure_equals(result, expected);
 }
 
+template<>
+template<>
+void object::test<2>
+()
+{
+    set_test_name("empty hole");
+
+    Coordinate result;
+    geom = reader.read("POLYGON ((0 0, 4 0, 4 4, 0 4, 0 0), EMPTY)");
+
+    InteriorPointArea interiorPointArea(geom.get());
+    ensure(interiorPointArea.getInteriorPoint(result));
+    ensure_equals(result, Coordinate(2, 2));
+}
+
 } // namespace tut
 
