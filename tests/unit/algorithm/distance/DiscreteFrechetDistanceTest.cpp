@@ -177,4 +177,31 @@ void object::test<9> ()
     checkDensifiedFrechet("POINT(-11.1111111 40)", "POINT(-11.1111111 40)", 0.8, 0);
 }
 
+// Inputs with different numbers of vertices, where the diagonal visits
+// the same row or column more than once. The result must not depend on
+// the argument order or on reversing both curves.
+template<>
+template<>
+void object::test<10> ()
+{
+    // optimal coupling: (0 0)-(0 0) x4, (1 1)-(0 1), (0 1)-(0 1) x2
+    checkDiscreteFrechet("LINESTRING (0 0, 1 1, 0 1, 0 1)",
+                         "LINESTRING (0 0, 0 0, 0 0, 0 0, 0 1)", 1.0);
+    checkDiscreteFrechet("LINESTRING (0 0, 0 0, 0 0, 0 0, 0 1)",
+                         "LINESTRING (0 0, 1 1, 0 1, 0 1)", 1.0);
+
+    checkDiscreteFrechet("LINESTRING (4 5, 3 2, 1 6)",
+                         "LINESTRING (4 1, 2 5, 3 4, 6 2, 6 6, 0 5)", 3 * std::sqrt(2.0));
+    checkDiscreteFrechet("LINESTRING (1 6, 3 2, 4 5)",
+                         "LINESTRING (0 5, 6 6, 6 2, 3 4, 2 5, 4 1)", 3 * std::sqrt(2.0));
+
+    checkDiscreteFrechet("LINESTRING (93 2, 5 24, 25 77, 20 71, 58 10, 32 64, 36 88)",
+                         "LINESTRING (62 53, 40 86, 95 89, 89 49, 6 14, 7 42)", std::sqrt(4594.0));
+
+    checkDiscreteFrechet("LINESTRING (2 2, 1 0, 5 2, 2 6, 9 2, 5 3, 7 7, 1 2, 9 6, 5 8, 0 8, 8 0)",
+                         "LINESTRING (0 3, 6 0, 7 1)", std::sqrt(90.0));
+    checkDiscreteFrechet("LINESTRING (0 3, 6 0, 7 1)",
+                         "LINESTRING (2 2, 1 0, 5 2, 2 6, 9 2, 5 3, 7 7, 1 2, 9 6, 5 8, 0 8, 8 0)", std::sqrt(90.0));
+}
+
 } // namespace tut
