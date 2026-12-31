@@ -50,6 +50,9 @@ SimplePointInAreaLocator::isAnyPointContained(const geom::Geometry& pt, const ge
     util::Assert::isTrue(area.getDimension() == Dimension::A);
     util::Assert::isTrue(pt.getDimension() == Dimension::P);
 
+    if (pt.isEmpty()) {
+        return false;
+    }
     if (pt.getNumGeometries() > 1) {
         for (size_t i = 0; i < pt.getNumGeometries(); i++ ) {
             if (isAnyPointContained(*pt.getGeometryN(i), area)) {
@@ -68,6 +71,9 @@ SimplePointInAreaLocator::isEveryPointContained(const geom::Geometry &pt, const 
     util::Assert::isTrue(area.getDimension() == Dimension::A);
     util::Assert::isTrue(pt.getDimension() == Dimension::P);
 
+    if (pt.isEmpty()) {
+        return true;
+    }
     if (pt.getNumGeometries() > 1) {
         for (size_t i = 0; i < pt.getNumGeometries(); i++ ) {
             if (!isEveryPointContained(*pt.getGeometryN(i), area)) {

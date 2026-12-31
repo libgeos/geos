@@ -77,4 +77,18 @@ void object::test<2>()
     ensure_THROW(SimplePointInAreaLocator::isEveryPointContained(*poly, *point), geos::util::GEOSException);
 }
 
+
+template<>
+template<>
+void object::test<3>()
+{
+    set_test_name("empty point component");
+
+    auto multiPoint = reader.read("MULTIPOINT (EMPTY, (1 1))");
+    auto curvePoly = reader.read("CURVEPOLYGON (CIRCULARSTRING (0 0, 2 2, 4 0, 2 -2, 0 0))");
+
+    ensure(SimplePointInAreaLocator::isAnyPointContained(*multiPoint, *curvePoly));
+    ensure(SimplePointInAreaLocator::isEveryPointContained(*multiPoint, *curvePoly));
+}
+
 }

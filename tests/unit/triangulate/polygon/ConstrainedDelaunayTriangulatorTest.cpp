@@ -136,4 +136,14 @@ void object::test<7>()
              "GEOMETRYCOLLECTION (POLYGON ((0 0, 0 1, 1 1, 0 0)), POLYGON ((1 1, 1 0, 0 0, 1 1)))");
 }
 
+template<>
+template<>
+void object::test<8>()
+{
+    set_test_name("degenerate hole");
+
+    checkTri("POLYGON ((0 0, 4 0, 4 4, 0 4, 0 0), (1 1, 1 1, 1 1, 1 1))",
+             "GEOMETRYCOLLECTION (POLYGON ((0 0, 0 4, 4 4, 0 0)), POLYGON ((4 4, 4 0, 0 0, 4 4)))");
+}
+
 } // namespace tut
