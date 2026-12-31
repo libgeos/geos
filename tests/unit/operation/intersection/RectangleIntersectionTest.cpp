@@ -3,6 +3,7 @@
 
 // tut
 #include <tut/tut.hpp>
+#include "utility.h"
 // geos
 #include <geos/operation/intersection/Rectangle.h>
 #include <geos/operation/intersection/RectangleIntersection.h>
@@ -96,6 +97,17 @@ struct test_rectangleintersectiontest_data {
         ok = isEqual(*readWKT(expectedWKT), *obt, tolerance);
         ensure(ok);
 #endif
+    }
+
+    void
+    doClipTestExact(const char* inputWKT, const std::string& expectedWKT, const Rectangle& rect)
+    {
+        GeomPtr g = readWKT(inputWKT);
+        ensure(g.get() != nullptr);
+        GeomPtr obt = RectangleIntersection::clip(*g, rect);
+        ensure(obt.get() != nullptr);
+        GeomPtr exp = readWKT(expectedWKT);
+        ensure_equals_exact_geometry_xyzm(obt.get(), exp.get(), 0);
     }
 
 };
@@ -957,9 +969,10 @@ template<> template<> void object::test<80>
 template<> template<> void object::test<81>
 ()
 {
-    doClipTest(
+    set_test_name("line along left edge is retained");
+    doClipTestExact(
         "LINESTRING (0 3,0 5,0 7)",
-        "GEOMETRYCOLLECTION EMPTY",
+        "LINESTRING (0 3,0 5,0 7)",
         Rectangle(0, 0, 10, 10)
     );
 }
@@ -968,9 +981,10 @@ template<> template<> void object::test<81>
 template<> template<> void object::test<82>
 ()
 {
-    doClipTest(
+    set_test_name("line exiting from left edge retains boundary segment");
+    doClipTestExact(
         "LINESTRING (0 3,0 5,-1 7)",
-        "GEOMETRYCOLLECTION EMPTY",
+        "LINESTRING (0 3,0 5)",
         Rectangle(0, 0, 10, 10)
     );
 }
@@ -979,9 +993,10 @@ template<> template<> void object::test<82>
 template<> template<> void object::test<83>
 ()
 {
-    doClipTest(
+    set_test_name("line entering along left edge retains boundary segment");
+    doClipTestExact(
         "LINESTRING (0 3,0 5,2 7)",
-        "LINESTRING (0 5,2 7)",
+        "LINESTRING (0 3,0 5,2 7)",
         Rectangle(0, 0, 10, 10)
     );
 }
@@ -1001,9 +1016,10 @@ template<> template<> void object::test<84>
 template<> template<> void object::test<85>
 ()
 {
-    doClipTest(
+    set_test_name("line visiting left edge and re-entering stays a single line");
+    doClipTestExact(
         "LINESTRING (3 3,0 3,0 5,2 7)",
-        "MULTILINESTRING ((3 3,0 3),(0 5,2 7))",
+        "LINESTRING (3 3,0 3,0 5,2 7)",
         Rectangle(0, 0, 10, 10)
     );
 }
@@ -1700,5 +1716,16 @@ template<> template<> void object::test<209>
             Rectangle(0, 0, 1, 1)
         );
     }
+}
+
+template<> template<> void object::test<210>
+()
+{
+    set_test_name("clipBoundary keeps both near-boundary polygon edges");
+    doLineClipTest(
+        "POLYGON((4 1,-1e-16 1,-1e-16 2,4 2,4 1))",
+        "MULTILINESTRING((3 1, 0 1), (0 2, 3 2))",
+        Rectangle(0, 0, 3, 3)
+    );
 }
 }

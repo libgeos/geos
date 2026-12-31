@@ -4679,6 +4679,9 @@ extern GEOSGeometry GEOS_DLL *GEOSDisjointSubsetUnion(const GEOSGeometry *g);
 * Supposed to be faster than using GEOSIntersection(). Not
 * guaranteed to return valid results.
 *
+* Line segments along the rectangle boundary are retained.
+* Isolated point contacts between a line and the rectangle are discarded.
+*
 * @INPUT_CURVES_CONVERTED_TO_LINES@
 * @OUTPUT_LINES_CONVERTED_TO_CURVES@
 *
