@@ -83,10 +83,13 @@ OverlayMixedPoints::OverlayMixedPoints(int p_opCode, const Geometry* geom0, cons
     , pm(p_pm ? p_pm : geom0->getPrecisionModel())
     , geometryFactory(geom0->getFactory())
     , noder(p_noder)
-    , resultDim(OverlayUtil::resultDimension(opCode, geom0->getDimension(), geom1->getDimension()))
 {
+    const int dim0 = OverlayUtil::inputDimension(geom0);
+    const int dim1 = OverlayUtil::inputDimension(geom1);
+    resultDim = OverlayUtil::resultDimension(opCode, dim0, dim1);
+
     // name the dimensional geometries
-    if (geom0->getDimension() == 0) {
+    if (dim0 == Dimension::P) {
         geomPoint = geom0;
         geomNonPointInput = geom1;
         isPointRHS = false;
@@ -113,7 +116,7 @@ OverlayMixedPoints::getResult()
 {
     // reduce precision of non-point input, if required
     geomNonPoint = prepareNonPoint(geomNonPointInput);
-    geomNonPointDim = geomNonPoint->getDimension();
+    geomNonPointDim = OverlayUtil::inputDimension(geomNonPoint.get());
     locator = createLocator(geomNonPoint.get());
 
     std::unique_ptr<CoordinateSequence> coords = extractCoordinates(geomPoint, pm);

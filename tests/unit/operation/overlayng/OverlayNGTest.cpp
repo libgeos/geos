@@ -918,4 +918,30 @@ void object::test<69>()
     testOverlay(a, b, exp, OverlayNG::INTERSECTION, 0);
 }
 
+template<>
+template<>
+void object::test<70>()
+{
+    set_test_name("Ignore empty members when noding nested collections");
+    const std::string a = "GEOMETRYCOLLECTION (POINT EMPTY, "
+        "GEOMETRYCOLLECTION (MULTIPOLYGON EMPTY, LINESTRING (0 0, 2 0)))";
+    const std::string b = "LINESTRING (1 -1, 1 1)";
+
+    testOverlay(a, b, "POINT (1 0)", OverlayNG::INTERSECTION, 1);
+    testOverlay(a, "POINT (1 0)", "POINT (1 0)", OverlayNG::INTERSECTION, 1);
+}
+
+template<>
+template<>
+void object::test<71>()
+{
+    set_test_name("Dimension of disjoint intersection with empty members");
+    testOverlay("GEOMETRYCOLLECTION (MULTILINESTRING ZM EMPTY, POINT ZM (0 0 1 2))",
+                "LINESTRING ZM (3 0 1 2, 4 0 1 2)", "POINT ZM EMPTY", OverlayNG::INTERSECTION, 1);
+
+    // An entirely empty input retains its declared dimension.
+    testOverlay("GEOMETRYCOLLECTION (POINT EMPTY, POLYGON EMPTY)",
+                "LINESTRING (3 0, 4 0)", "LINESTRING EMPTY", OverlayNG::INTERSECTION, 1);
+}
+
 } // namespace tut

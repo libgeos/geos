@@ -105,6 +105,9 @@ public:
 
     static bool isFloating(const PrecisionModel* pm);
 
+    /// Use the common dimension of non-empty components when there is one.
+    static int inputDimension(const Geometry* geom);
+
     /**
     * Computes a clipping envelope for overlay input geometries.
     * The clipping envelope encloses all geometry line segments which

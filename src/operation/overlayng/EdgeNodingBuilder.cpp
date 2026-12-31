@@ -124,6 +124,10 @@ EdgeNodingBuilder::build(const Geometry* geom0, const Geometry* geom1)
     inputHasM = geom0->hasM() || (geom1 != nullptr && geom1->hasM());
     inputHasCurves = geom0->hasCurvedComponents() || (geom1 != nullptr && geom1->hasCurvedComponents());
 
+    if (geom0->isMixedDimension() || (geom1 && geom1->isMixedDimension())) {
+        throw util::IllegalArgumentException("Overlay input is mixed-dimension");
+    }
+
     add(geom0, 0);
     add(geom1, 1);
     std::vector<Edge*> nodedEdges = node(inputEdges);
@@ -211,9 +215,8 @@ EdgeNodingBuilder::add(const Geometry* g, uint8_t geomIndex)
         case GEOS_MULTIPOLYGON:
         case GEOS_MULTICURVE:
         case GEOS_MULTISURFACE:
-            return addCollection(static_cast<const GeometryCollection*>(g), geomIndex);
         case GEOS_GEOMETRYCOLLECTION:
-            return addGeometryCollection(static_cast<const GeometryCollection*>(g), geomIndex, g->getDimension());
+            return addCollection(static_cast<const GeometryCollection*>(g), geomIndex);
         case GEOS_POINT:
         case GEOS_MULTIPOINT:
             return; // do nothing
@@ -229,19 +232,6 @@ EdgeNodingBuilder::addCollection(const GeometryCollection* gc, uint8_t geomIndex
 {
     for (std::size_t i = 0; i < gc->getNumGeometries(); i++) {
         const Geometry* g = gc->getGeometryN(i);
-        add(g, geomIndex);
-    }
-}
-
-/*private*/
-void
-EdgeNodingBuilder::addGeometryCollection(const GeometryCollection* gc, uint8_t geomIndex, int expectedDim)
-{
-    for (std::size_t i = 0; i < gc->getNumGeometries(); i++) {
-        const Geometry* g = gc->getGeometryN(i);
-        if (g->getDimension() != expectedDim) {
-            throw geos::util::IllegalArgumentException("Overlay input is mixed-dimension");
-        }
         add(g, geomIndex);
     }
 }

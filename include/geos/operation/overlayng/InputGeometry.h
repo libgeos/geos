@@ -50,6 +50,7 @@ private:
 
     // Members
     std::array<const Geometry*, 2> geom;
+    std::array<int, 2> dimension;
     std::unique_ptr<PointOnGeometryLocator> ptLocatorA;
     std::unique_ptr<PointOnGeometryLocator> ptLocatorB;
     std::array<bool, 2> isCollapsed;

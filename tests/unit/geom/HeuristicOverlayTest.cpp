@@ -216,4 +216,30 @@ void object::test<12> ()
         );
 }
 
+template<>
+template<>
+void object::test<13> ()
+{
+    set_test_name("Empty collection members do not change point overlay");
+    const std::string points = "GEOMETRYCOLLECTION (MULTILINESTRING EMPTY, MULTIPOINT ((0 0)))";
+    const std::string line = "LINESTRING (0 0, 2 0)";
+
+    checkOverlay(points, line, OverlayNG::INTERSECTION, "POINT (0 0)");
+    checkOverlay(points, line, OverlayNG::UNION, line);
+    checkOverlay(points, line, OverlayNG::SYMDIFFERENCE, line);
+    checkOverlay(points, line, OverlayNG::DIFFERENCE, "POINT EMPTY");
+    checkOverlay(line, points, OverlayNG::DIFFERENCE, line);
+}
+
+template<>
+template<>
+void object::test<14> ()
+{
+    checkOverlay(
+        "GEOMETRYCOLLECTION (POLYGON EMPTY, POINT (1 0))",
+        "LINESTRING (0 0, 2 0)",
+        OverlayNG::DIFFERENCE,
+        "POINT EMPTY");
+}
+
 } // namespace tut

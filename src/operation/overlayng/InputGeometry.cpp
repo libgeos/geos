@@ -13,6 +13,7 @@
  **********************************************************************/
 
 #include <geos/operation/overlayng/InputGeometry.h>
+#include <geos/operation/overlayng/OverlayUtil.h>
 #include <geos/algorithm/locate/SimplePointInAreaLocator.h>
 
 namespace geos {      // geos
@@ -29,6 +30,7 @@ using geos::algorithm::locate::PointOnGeometryLocator;
 /*public*/
 InputGeometry::InputGeometry(const Geometry* geomA, const Geometry* geomB)
     : geom{{geomA, geomB}}
+    , dimension{{OverlayUtil::inputDimension(geomA), OverlayUtil::inputDimension(geomB)}}
     , isCollapsed{{false, false}}
 {}
 
@@ -43,9 +45,7 @@ InputGeometry::isSingle() const
 int
 InputGeometry::getDimension(uint8_t index) const
 {
-    if (geom[index] == nullptr)
-        return -1;
-    return geom[index]->getDimension();
+    return dimension[index];
 }
 
 /*public*/
@@ -82,7 +82,7 @@ InputGeometry::isEmpty(uint8_t geomIndex) const
 bool
 InputGeometry::isArea(uint8_t geomIndex) const
 {
-    return geom[geomIndex] != nullptr && geom[geomIndex]->getDimension() == 2;
+    return getDimension(geomIndex) == 2;
 }
 
 /**
@@ -136,7 +136,7 @@ InputGeometry::hasPoints() const
 bool
 InputGeometry::hasEdges(uint8_t geomIndex) const
 {
-    return geom[geomIndex] != nullptr && geom[geomIndex]->getDimension() > 0;
+    return getDimension(geomIndex) > 0;
 }
 
 /**

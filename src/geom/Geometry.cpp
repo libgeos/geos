@@ -169,27 +169,27 @@ bool
 Geometry::isMixedDimension() const
 {
     Dimension::DimensionType baseDim = Dimension::DONTCARE;
-    return isMixedDimension(&baseDim);
+    return getGeometryTypeId() == GEOS_GEOMETRYCOLLECTION && isMixedDimension(&baseDim);
 }
 
 /* public */
 bool
 Geometry::isMixedDimension(Dimension::DimensionType* baseDim) const
 {
-    if (isCollection()) {
+    // Typed multi-geometries already have a single dimension.
+    if (getGeometryTypeId() == GEOS_GEOMETRYCOLLECTION) {
         for (std::size_t i = 0; i < getNumGeometries(); i++) {
             if (getGeometryN(i)->isMixedDimension(baseDim))
                 return true;
         }
         return false;
     }
-    else {
-        if (*baseDim == Dimension::DONTCARE) {
-            *baseDim = getDimension();
-            return false;
-        }
-        return *baseDim != getDimension();
+    if (isEmpty()) return false;
+    if (*baseDim == Dimension::DONTCARE) {
+        *baseDim = getDimension();
+        return false;
     }
+    return *baseDim != getDimension();
 }
 
 /*public*/

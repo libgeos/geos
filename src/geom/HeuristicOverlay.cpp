@@ -116,13 +116,14 @@ combineReduced(const Geometry* g0, const Geometry* g1)
 }
 
 bool isHandledByOverlayNG(const Geometry* geom) {
-    if (geom->isMixedDimension() && ! geom->isEmpty())
+    if (geom->getGeometryTypeId() != GEOS_GEOMETRYCOLLECTION)
+        return true;
+
+    Dimension::DimensionType dim = Dimension::DONTCARE;
+    if (geom->isMixedDimension(&dim))
         return false;
-    //-- GCs with polygonals must be unioned 
-    if (geom->getGeometryTypeId() == GEOS_GEOMETRYCOLLECTION 
-        && geom->getDimension() == 2)
-        return false;
-    return true;
+    //-- GCs with non-empty polygonals must be unioned
+    return dim != Dimension::A;
 }
 
 std::unique_ptr<Geometry>

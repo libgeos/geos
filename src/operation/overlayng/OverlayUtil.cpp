@@ -34,6 +34,19 @@ namespace overlayng { // geos.operation.overlayng
 using namespace geos::geom;
 
 /*public static*/
+int
+OverlayUtil::inputDimension(const Geometry* geom)
+{
+    if (geom == nullptr) return Dimension::False;
+    if (geom->getGeometryTypeId() == GEOS_GEOMETRYCOLLECTION) {
+        Dimension::DimensionType dim = Dimension::DONTCARE;
+        if (!geom->isMixedDimension(&dim) && dim != Dimension::DONTCARE)
+            return dim;
+    }
+    return geom->getDimension();
+}
+
+/*public static*/
 bool
 OverlayUtil::isFloating(const PrecisionModel* pm)
 {
