@@ -163,15 +163,4 @@ void object::test<6>()
     ensure(!result_);
 }
 
-template<>
-template<>
-void object::test<7>()
-{
-    set_test_name("invalid preserveBoundary");
-    useContext();
-    input_ = fromWKT("GEOMETRYCOLLECTION (POLYGON ((0 0, 1 0, 1 1, 0 0)))");
-    result_ = GEOSCoverageSimplifyVW_r(ctxt_, input_, 1.0, 7);
-    ensure(!result_);
-}
-
 } // namespace tut

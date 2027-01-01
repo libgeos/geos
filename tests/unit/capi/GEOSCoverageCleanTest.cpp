@@ -89,7 +89,7 @@ void object::test<4>()
 {
     set_test_name("non-collection input");
     useContext();
-    input_ = fromWKT("POINT (0 0)");
+    input_ = fromWKT("POLYGON ((0 0, 1 0, 1 1, 0 0))");
     result_ = GEOSCoverageClean_r(ctxt_, input_);
     ensure(!result_);
 }

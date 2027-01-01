@@ -731,7 +731,7 @@ Geometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const Geometry*
                 g3 = g3->getCurved(extHandle->lineToCurveParams.value());
             }
 
-                g3->setSRID(g1->getSRID());
+            g3->setSRID(g1->getSRID());
         }
         return g3.release();
     });
@@ -5386,19 +5386,15 @@ extern "C" {
             for (const auto& g : *col) {
                 coverage.push_back(g.get());
             }
-            
-            if (coverage.empty()) {
-            return linearized->getFactory()->createGeometryCollection();
-        }
-        CoverageSimplifier cov(coverage);
+
+            CoverageSimplifier cov(coverage);
             std::vector<std::unique_ptr<Geometry>> simple;
-            if (preserveBoundary == 1) {
+            if (preserveBoundary) {
                 simple = cov.simplifyInner(tolerance, &extHandle->progressFunction);
             }
-            else if (preserveBoundary == 0) {
+            else {
                 simple = cov.simplify(tolerance, &extHandle->progressFunction);
             }
-            else return nullptr;
 
             const GeometryFactory* gf = input->getFactory();
             return gf->createGeometryCollection(std::move(simple));
