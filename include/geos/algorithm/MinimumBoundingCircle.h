@@ -55,7 +55,7 @@ private:
     geom::CoordinateXY pointWitMinAngleWithX(std::vector<geom::CoordinateXY>& pts, geom::CoordinateXY& P);
     geom::CoordinateXY pointWithMinAngleWithSegment(std::vector<geom::CoordinateXY>& pts,
             geom::CoordinateXY& P, geom::CoordinateXY& Q);
-    std::vector<geom::CoordinateXY> farthestPoints(std::vector<geom::CoordinateXY>& pts);
+    std::vector<geom::CoordinateXY> farthestPoints(const std::vector<geom::CoordinateXY>& pts);
 
 
 public:
@@ -86,8 +86,8 @@ public:
     /**
     * Gets a geometry representing a line between the two farthest points
     * in the input.
-    * These points will be two of the extremal points of the Minimum Bounding Circle.
-    * They also lie on the convex hull of the input.
+    * These points lie on the convex hull of the input, but need not
+    * both be on the boundary of the Minimum Bounding Circle.
     *
     * @return a LineString between the two farthest points of the input
     * @return a empty LineString if the input is empty
