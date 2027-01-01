@@ -122,5 +122,29 @@ void object::test<5>()
     ensure_geometry_equals(result_, geom1_, 1e-8);
 }
 
+template<>
+template<>
+void object::test<6>()
+{
+    set_test_name("a line removes points from a mixed collection");
+    geom1_ = fromWKT("GEOMETRYCOLLECTION (LINESTRING (0 4, 2 4), MULTIPOINT ((0 0), (1 0), (0 2)))");
+    geom2_ = fromWKT("LINESTRING (0 0, 2 0)");
+    expected_ = fromWKT("GEOMETRYCOLLECTION (LINESTRING (0 4, 2 4), POINT (0 2))");
+    result_ = GEOSDifference(geom1_, geom2_);
+    ensure_geometry_equals(result_, expected_);
+}
+
+template<>
+template<>
+void object::test<7>()
+{
+    set_test_name("a line in a mixed collection removes a point");
+    geom1_ = fromWKT("POINT (1 0)");
+    geom2_ = fromWKT("GEOMETRYCOLLECTION (LINESTRING (0 0, 2 0), POLYGON ((5 5, 6 5, 6 6, 5 5)))");
+    expected_ = fromWKT("POINT EMPTY");
+    result_ = GEOSDifference(geom1_, geom2_);
+    ensure_geometry_equals(result_, expected_);
+}
+
 } // namespace tut
 
