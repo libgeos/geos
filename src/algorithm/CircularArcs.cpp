@@ -720,7 +720,7 @@ CircularArcs::arcIntersectionPoint(const CoordinateXY& ca, double ra,
     // a: the distance from c1 to the "radical line", which connects the two intersection points
     // Expression rewritten by Herbie, https://herbie.uwplse.org/demo/
     // const double a = (d*d + r1*r1 - r2*r2) / (2*d);
-    const double a = std::fma(ra-rb, (ra + rb) / (d+d), d*0.5);
+    const double a = std::min(std::fma(ra-rb, (ra + rb) / (d+d), d*0.5), ra);
 
     if (a == 0 || (d == 0 && ra == rb)) {
         return cocircularArcsIntersectionPoint(ca, ra, a0, a2, aCCW, b0, b2, bCCW);

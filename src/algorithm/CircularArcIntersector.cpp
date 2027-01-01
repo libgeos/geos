@@ -265,7 +265,7 @@ CircularArcIntersector::intersects(const CircularArc& arc1, const CircularArc& a
         // a: the distance from c1 to the "radical line", which connects the two intersection points
         // Expression rewritten by Herbie, https://herbie.uwplse.org/demo/
         // const double a = (d*d + r1*r1 - r2*r2) / (2*d);
-        const double a = std::fma(r1-r2, (r1 + r2) / (d+d), d*0.5);
+        const double a = std::min(std::fma(r1-r2, (r1 + r2) / (d+d), d*0.5), r1);
 
         // Compute interior intersection points.
         const double dx = c2.x-c1.x;

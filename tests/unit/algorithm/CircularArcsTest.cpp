@@ -1129,4 +1129,32 @@ void object::test<76>()
     ensure_equals("second point is on the segment", pts[1], XY{10, -1});
 }
 
+
+template<>
+template<>
+void object::test<77>()
+{
+    set_test_name("arcIntersectionPoint: externally tangent circles with unequal radii");
+
+    const double ra = 0.1;
+    const double rb = 0.2;
+    const double d = ra + rb;
+    const XY ca{0.0, 0.0};
+    const XY cb{d, 0.0};
+
+    const auto pt = CircularArcs::arcIntersectionPoint(
+        ca, ra, XY{0.0, -ra}, XY{0.0, ra}, true,
+        cb, rb, XY{d, rb}, XY{d, -rb}, true);
+    ensure("unequal tangent point exists", pt.has_value());
+    ensure_equals("unequal tangent x", pt->x, ra, 1e-12);
+    ensure_equals("unequal tangent y", pt->y, 0.0, 1e-12);
+
+    const auto pt2 = CircularArcs::arcIntersectionPoint(
+        cb, rb, XY{d, rb}, XY{d, -rb}, true,
+        ca, ra, XY{0.0, -ra}, XY{0.0, ra}, true);
+    ensure("unequal tangent point exists", pt2.has_value());
+    ensure_equals("unequal tangent x", pt2->x, ra, 1e-12);
+    ensure_equals("unequal tangent y", pt2->y, 0.0, 1e-12);
+}
+
 }
