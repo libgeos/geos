@@ -243,24 +243,29 @@ CircularArcIntersector::intersects(const CircularArc& arc1, const CircularArc& a
 
     auto commonPoints = getCommonPoints(arc1, arc2);
 
-    if (d > r1 + r2 || d < std::abs(r1 - r2)) {
-        // Circles are disjoint or one is contained within the other;
-        // only shared control points can intersect.
-        for (const auto& pt : commonPoints) {
-            if (nPt < 2 && (nPt == 0 || pt != intPt[0]) &&
-                arc1.containsPointOnCircle(pt) && arc2.containsPointOnCircle(pt)) {
-                addArcArcIntersectionPoint(pt, arc1, arc2);
-            }
+    if (commonPoints.empty()) {
+        if (d > r1 + r2) {
+            // Circles are disjoint
+            result = NO_INTERSECTION;
+            return;
         }
-    } else if (d == 0 && r1 == r2) {
-        // TODO because the circle center calculation is inexact we need some kind of tolerance here.
-        // Take a PrecisionModel like LineIntersector?
+
+        if (d < std::abs(r1-r2)) {
+            // One circle contained within the other; arcs cannot intersect
+            result = NO_INTERSECTION;
+            return;
+        }
+    }
+
+    // TODO because the circle center calculation is inexact we need some kind of tolerance here.
+    // Take a PrecisionModel like LineIntersector?
+    if (d == 0 && r1 == r2) {
         computeCocircularIntersection(arc1, arc2);
     } else {
         // a: the distance from c1 to the "radical line", which connects the two intersection points
         // Expression rewritten by Herbie, https://herbie.uwplse.org/demo/
         // const double a = (d*d + r1*r1 - r2*r2) / (2*d);
-        const double a = std::fma(r1-r2, (r1 + r2) / (d+d), d*0.5);
+        const double a = std::min(std::fma(r1-r2, (r1 + r2) / (d+d), d*0.5), r1);
 
         // Compute interior intersection points.
         const double dx = c2.x-c1.x;
@@ -271,19 +276,13 @@ CircularArcIntersector::intersects(const CircularArc& arc1, const CircularArc& a
         CoordinateXY p{c1.x + a* dx/d, c1.y+a* dy/d};
 
         // distance from p to the intersection points
-        const double h2 = r1*r1 - a*a;
-        const double h = std::sqrt(h2 < 0.0 ? 0.0 : h2);
+        const double h = std::sqrt(r1*r1 - a*a);
 
         CoordinateXY isect0{p.x + h* dy/d, p.y - h* dx/d };
         CoordinateXY isect1{p.x - h* dy/d, p.y + h* dx/d };
 
-        if (h == 0.0 && commonPoints.size() == 1) {
-            isect0 = commonPoints[0];
-            isect1 = commonPoints[0];
-        } else {
-            for (const auto& pt : commonPoints) {
-                closestPoint(isect0, isect1, 2 , pt) = pt;
-            }
+        for (const auto& pt : commonPoints) {
+            closestPoint(isect0, isect1, 2 , pt) = pt;
         }
 
         if (arc1.containsPointOnCircle(isect0) && arc2.containsPointOnCircle(isect0)) {

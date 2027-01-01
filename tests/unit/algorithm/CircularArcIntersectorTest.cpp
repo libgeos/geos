@@ -1835,9 +1835,6 @@ void object::test<92>()
                       XY{5, 0});
 }
 
-// TODO: check Z values of arc result centerpoints
-// TODO: add tests for seg/seg
-
 
 template<>
 template<>
@@ -1845,8 +1842,6 @@ void object::test<93>()
 {
     set_test_name("externally tangent arcs with unequal radii rounding overshoot");
 
-    // Center (0, 0), r1 = 0.1 and center (d, 0), r2 = 0.2 with d = r1 + r2:
-    // a = (r1*r1 - r2*r2 + d*d) / (2*d) overshoots r1 by 1 ULP so r1*r1 - a*a < 0.
     const double ra = 0.1;
     const double rb = 0.2;
     const double d = ra + rb;
@@ -1855,5 +1850,8 @@ void object::test<93>()
                       CircularArcIntersector::ONE_POINT_INTERSECTION,
                       XY{ra, 0.0});
 }
+
+// TODO: check Z values of arc result centerpoints
+// TODO: add tests for seg/seg
 
 }

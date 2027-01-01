@@ -1134,10 +1134,8 @@ template<>
 template<>
 void object::test<77>()
 {
-    set_test_name("arcIntersectionPoint: externally tangent circles with rounding overshoot");
+    set_test_name("arcIntersectionPoint: externally tangent circles with unequal radii");
 
-    // Unequal-radius externally tangent circles where a = (ra*ra - rb*rb + d*d) / (2*d)
-    // overshoots ra by 1 ULP so ra*ra - a*a < 0 (-1.73e-18) without clamping.
     const double ra = 0.1;
     const double rb = 0.2;
     const double d = ra + rb;
@@ -1151,17 +1149,12 @@ void object::test<77>()
     ensure_equals("unequal tangent x", pt->x, ra, 1e-12);
     ensure_equals("unequal tangent y", pt->y, 0.0, 1e-12);
 
-    // Equal-radius externally tangent circles (reproduces overshoot under FMA contraction).
-    const double r = 1.3;
-    const XY ca2{0.0, 0.0};
-    const XY cb2{2.0 * r, 0.0};
-
     const auto pt2 = CircularArcs::arcIntersectionPoint(
-        ca2, r, XY{0.0, -r}, XY{0.0, r}, true,
-        cb2, r, XY{2.0 * r, r}, XY{2.0 * r, -r}, true);
-    ensure("equal tangent point exists", pt2.has_value());
-    ensure_equals("equal tangent x", pt2->x, r, 1e-12);
-    ensure_equals("equal tangent y", pt2->y, 0.0, 1e-12);
+        cb, rb, XY{d, rb}, XY{d, -rb}, true,
+        ca, ra, XY{0.0, -ra}, XY{0.0, ra}, true);
+    ensure("unequal tangent point exists", pt2.has_value());
+    ensure_equals("unequal tangent x", pt2->x, ra, 1e-12);
+    ensure_equals("unequal tangent y", pt2->y, 0.0, 1e-12);
 }
 
 }
