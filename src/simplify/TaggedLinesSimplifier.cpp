@@ -68,7 +68,10 @@ TaggedLinesSimplifier::simplify(std::vector<TaggedLineString*>& taggedLines)
 
     for (auto* tls : taggedLines) {
         TaggedLineStringSimplifier tlss(inputIndex.get(), outputIndex.get(), &jumpChecker);
+        //-- simplifying a line moves its component point
+        jumpChecker.remove(*tls);
         tlss.simplify(tls, distanceTolerance);
+        jumpChecker.add(*tls);
     }
 }
 

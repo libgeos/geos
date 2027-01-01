@@ -18,6 +18,7 @@
   - GEOSisSimpleDetail returns locations with input SRID (Sandro Santilli)
   - CircularString: clear cached arcs when coordinates change (Alejandro Pacheco)
   - Faster reading and writing of hex WKB (GH-1600; Parker Loflin, Dan Baston)
+  - Faster TopologyPreservingSimplifier on inputs with many components (GH-1658, Joshua Bixby)
 
 ## Changes in 3.15.0
 2026-09-01

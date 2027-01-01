@@ -17,6 +17,7 @@
 #pragma once
 
 #include <geos/export.h>
+#include <geos/index/quadtree/Quadtree.h>
 #include <vector>
 #include <memory>
 
@@ -38,6 +39,13 @@ namespace geos {
 namespace simplify { // geos::simplify
 
 
+/**
+* Checks if a line section jumps a component if flattened.
+*
+* Each component is indexed at a segment with its component point as an
+* endpoint. Simplifying a component moves that point, so the caller removes
+* the component before simplifying it and adds it back after.
+*/
 class GEOS_DLL ComponentJumpChecker {
     using Coordinate = geos::geom::Coordinate;
     using Envelope = geos::geom::Envelope;
@@ -45,7 +53,12 @@ class GEOS_DLL ComponentJumpChecker {
 
 private:
 
-    const std::vector<TaggedLineString*>& components;
+    /**
+    * Indexed at segments, since the Quadtree pads a point to a fixed size
+    * in data units, too coarse for coordinates in degrees.
+    * Mutable because Quadtree queries are not const.
+    */
+    mutable index::quadtree::Quadtree componentIndex;
 
     static bool hasJumpAtComponent(
         const Coordinate& compPt,
@@ -78,12 +91,26 @@ private:
         const TaggedLineString* line,
         std::size_t start, std::size_t end);
 
+    static Envelope componentEnvelope(const TaggedLineString& comp);
+
 
 public:
 
-    ComponentJumpChecker(const std::vector<TaggedLineString*>& taggedLines)
-        : components(taggedLines)
-    {}
+    ComponentJumpChecker(const std::vector<TaggedLineString*>& taggedLines);
+
+    /**
+    * Adds a component at its current point.
+    *
+    * @param comp a component not in the index
+    */
+    void add(const TaggedLineString& comp);
+
+    /**
+    * Removes a component before it is simplified.
+    *
+    * @param comp a component not simplified since it was added
+    */
+    void remove(const TaggedLineString& comp);
 
     bool hasJump(
         const TaggedLineString* line,
