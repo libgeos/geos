@@ -1,11 +1,19 @@
 ## Changes in 3.15.2
 2027-XX-XX
 
-- Fixes/Improvemennts:
+- Fixes/Improvements:
   - GeometrySplitter: fix crash on non-simple input with disjoint blade (GH-1625, Dan Baston)
   - DouglasPeuckerSimplifier: guard against curved inputs (GH-1660, Dan Baston)
-  - ConstrainedDelaunayTriangulator: avoid crash on Polygon with empty hole (GH-1663, Dan Baston)
-
+  - ConstrainedDelaunayTriangulator: avoid crash on Polygon with empty hole (GH-1673, Dan Baston)
+  - GEOSClipByRect: avoid infinite loop with NaN value in rectangle (GH-1682, Dan Baston)
+  - CoordinateSequence: avoid invalid read when adding empty sequence (GH-1683, Dan Baston)
+  - PointLocator: add missing handling for curved types (GH-1677, Dan Baston)
+  - Densifier: avoid out-of-bounds read on geometry with empty component (GH-1688)
+  - MinimumAreaRectangle: avoid invalid read when rectangle area overflows (GH-1689, Muhammad Muhaddis)
+  - InteriorPointArea: skip empty polygon holes (GH-1708)
+  - PolygonHoleJoiner: skip degenerate holes (GH-1708)
+  - SimplePointInAreaLocator: skip empty point components (GH-1708)
+  - C API: Fix null dereference on error with curved inputs (GH-1709)
 
 ## Changes in 3.15.1
 2026-11-23
