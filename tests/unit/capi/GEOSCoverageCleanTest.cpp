@@ -56,5 +56,43 @@ void object::test<1>()
 
     ensure_geometry_equals(result_, expected_);
 }
+
+template<>
+template<>
+void object::test<2>()
+{
+    set_test_name("empty multipolygon");
+    useContext();
+    input_ = fromWKT("MULTIPOLYGON EMPTY");
+    result_ = GEOSCoverageClean_r(ctxt_, input_);
+    ensure(result_);
+    expected_ = fromWKT("GEOMETRYCOLLECTION EMPTY");
+    ensure_geometry_equals(result_, expected_);
+}
+
+template<>
+template<>
+void object::test<3>()
+{
+    set_test_name("empty geometry collection");
+    useContext();
+    input_ = fromWKT("GEOMETRYCOLLECTION EMPTY");
+    result_ = GEOSCoverageClean_r(ctxt_, input_);
+    ensure(result_);
+    expected_ = fromWKT("GEOMETRYCOLLECTION EMPTY");
+    ensure_geometry_equals(result_, expected_);
+}
+
+template<>
+template<>
+void object::test<4>()
+{
+    set_test_name("non-collection input");
+    useContext();
+    input_ = fromWKT("POLYGON ((0 0, 1 0, 1 1, 0 0))");
+    result_ = GEOSCoverageClean_r(ctxt_, input_);
+    ensure(!result_);
+}
+
 } // namespace tut
 
