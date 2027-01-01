@@ -12,6 +12,7 @@
  *
  **********************************************************************/
 
+#include <geos/operation/grid/Cell.h>
 #include <geos/operation/grid/FloodFill.h>
 #include <geos/operation/grid/Grid.h>
 #include <geos/algorithm/locate/IndexedPointInAreaLocator.h>
@@ -36,7 +37,18 @@ FloodFill::cellIsInside(size_t i, size_t j) const
 {
     geom::CoordinateXY p(  m_extent.getColX(j), m_extent.getRowY(i) );
 
-    return m_loc->locate(&p) == geom::Location::INTERIOR;
+    const auto cloc = m_loc->locate(&p);
+    if (cloc != geom::Location::BOUNDARY) {
+        return cloc == geom::Location::INTERIOR;
+    }
+
+    return Cell::isInsidePolygon(m_extent.getCellEnvelope(i, j), *m_loc);
+}
+
+algorithm::locate::PointOnGeometryLocator&
+FloodFill::getLocator() const
+{
+    return *m_loc;
 }
 
 }

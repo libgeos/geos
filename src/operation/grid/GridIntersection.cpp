@@ -17,6 +17,7 @@
 #include <geos/algorithm/Area.h>
 #include <geos/algorithm/Length.h>
 #include <geos/algorithm/Orientation.h>
+#include <geos/algorithm/locate/IndexedPointInAreaLocator.h>
 #include <geos/geom/GeometryFactory.h>
 #include <geos/geom/Polygon.h>
 #include <geos/operation/grid/Cell.h>
@@ -329,7 +330,7 @@ GridIntersection::collectAreas(const Matrix<std::unique_ptr<Cell>>& cells,
                 if (!cells(i, j)->isDetermined()) {
                     areas(i - 1, j - 1) = ff.cellIsInside(i - 1, j - 1) ? fill_values<float>::INTERIOR : fill_values<float>::EXTERIOR;
                 } else {
-                    areas(i - 1, j - 1) = static_cast<float>(cells(i, j)->getCoveredFraction());
+                    areas(i - 1, j - 1) = static_cast<float>(cells(i, j)->getCoveredFraction(ff.getLocator()));
                 }
             }
         }
@@ -627,6 +628,7 @@ GridIntersection::subdividePolygon(const Grid<bounded_extent>& p_grid, const Geo
 
     std::vector<std::unique_ptr<Geometry>> geoms;
     std::vector<std::unique_ptr<Geometry>> edge_geoms;
+    algorithm::locate::IndexedPointInAreaLocator locator(g); // probably not needed but construction is lazy
 
     for (std::size_t i = 0; i < cells.getNumRows(); i++) {
         const bool row_edge = i == 0 || i == (cells.getNumRows() - 1);
@@ -643,11 +645,11 @@ GridIntersection::subdividePolygon(const Grid<bounded_extent>& p_grid, const Geo
                 // fill_values<float>::INTERIOR for cells that have not been traversed.
                 if (edge) {
                     if (includeExterior) {
-                        edge_geoms.push_back(cell->getCoveredPolygons(gfact));
+                        edge_geoms.push_back(cell->getCoveredPolygons(gfact, locator));
                     }
                 } else if (areas(i - 1, j - 1) != fill_values<float>::EXTERIOR) {
                     // Cell is partly covered by polygon
-                    geoms.push_back(cell->getCoveredPolygons(gfact));
+                    geoms.push_back(cell->getCoveredPolygons(gfact, locator));
                 }
             } else if (!edge && areas(i - 1, j - 1) == fill_values<float>::INTERIOR) {
                 // Cell is entirely covered by polygon

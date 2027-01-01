@@ -60,6 +60,8 @@ class FloodFill
 
     bool cellIsInside(size_t i, size_t j) const;
 
+    algorithm::locate::PointOnGeometryLocator& getLocator() const;
+
   private:
     Grid<bounded_extent> m_extent;
     const geom::Geometry& m_g;
@@ -123,7 +125,6 @@ template<typename T>
 void
 FloodFill::flood(Matrix<T>& arr) const
 {
-
     for (size_t i = 0; i < arr.getNumRows(); i++) {
         for (size_t j = 0; j < arr.getNumCols(); j++) {
             if (arr(i, j) == fill_values<T>::UNKNOWN) {

@@ -20,6 +20,11 @@
 #include <geos/operation/grid/Side.h>
 #include <geos/operation/grid/Traversal.h>
 
+// Forward declarations
+namespace geos::algorithm::locate {
+  class PointOnGeometryLocator;
+}
+
 namespace geos::operation::grid {
 
 /**
@@ -43,7 +48,7 @@ class Cell
     /// Get all points that fall on the specified side of this cell.
     void getEdgePoints(Side s, std::vector<geom::CoordinateXY>& points) const;
 
-    const geom::Envelope& box() const { return m_box; }
+    const geom::Envelope& getEnvelope() const { return m_box; }
 
     double getWidth() const;
 
@@ -63,11 +68,12 @@ class Cell
     double getTraversalLength() const;
 
     /// Return the fraction of this Cell that is covered by a polygon
-    double getCoveredFraction() const;
+    double getCoveredFraction(algorithm::locate::PointOnGeometryLocator&) const;
 
     /// Return a newly constructed geometry representing the portion of this Cell
     /// that is covered by a polygon
-    std::unique_ptr<geom::Geometry> getCoveredPolygons(const geom::GeometryFactory&) const;
+    std::unique_ptr<geom::Geometry> getCoveredPolygons(const geom::GeometryFactory&,
+                                                       algorithm::locate::PointOnGeometryLocator&) const;
 
     /// Return the last (most recent) traversal to which a coordinate has been
     /// added. The traversal may or may not be completed.
@@ -88,6 +94,10 @@ class Cell
      * @return `true` if the Coordinate was inside this cell, `false` otherwise
      */
     bool take(const geom::CoordinateXY& c, const geom::CoordinateXY* prev_original, bool exitOnBoundary, const void* parentage);
+
+    /// Checks whether the cell is completely inside or outside the polygon.
+    /// It is assumed that the cell is _not_ partially within the polygon.
+    static bool isInsidePolygon(const geom::Envelope& env, algorithm::locate::PointOnGeometryLocator& locator);
 
   private:
     std::vector<const Traversal*> getTraversals() const;
