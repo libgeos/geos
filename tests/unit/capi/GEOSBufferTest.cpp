@@ -524,4 +524,23 @@ void object::test<27>()
     ensure(!GEOSHasM(result_));
 }
 
+template<>
+template<>
+void object::test<28>()
+{
+    set_test_name("buffer of a rotated rectangle on a unit grid");
+    input_ = fromWKT("POLYGON ((0 0, 40 30, 31 42, -9 12, 0 0))");
+    geom1_ = GEOSGeom_setPrecision(input_, 1, GEOS_PREC_VALID_OUTPUT);
+
+    result_ = GEOSBuffer(geom1_, -1, 8);
+    ensure_geometry_equals(result_, "POLYGON ((0 1, 39 30, 31 41, -8 12, 0 1))");
+
+    geom2_ = GEOSBufferWithStyle(geom1_, 3, 8, GEOSBUF_CAP_ROUND, GEOSBUF_JOIN_BEVEL, 5);
+    ensure_geometry_equals(geom2_,
+        "POLYGON ((-2 -2, -11 10, -11 14, 29 44, 33 44, 42 32, 42 28, 2 -2, -2 -2))");
+
+    geom3_ = GEOSBuffer(geom1_, -9, 8);
+    ensure_geometry_equals(geom3_, "POLYGON EMPTY");
+}
+
 } // namespace tut
