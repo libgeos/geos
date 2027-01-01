@@ -138,4 +138,29 @@ void object::test<4>
 }
 
 
+
+template<>
+template<>
+void object::test<5>()
+{
+    set_test_name("empty coverage");
+    useContext();
+    input_ = fromWKT("MULTIPOLYGON EMPTY");
+    result_ = GEOSCoverageSimplifyVW_r(ctxt_, input_, 1.0, 0);
+    ensure(result_);
+    expected_ = fromWKT("GEOMETRYCOLLECTION EMPTY");
+    ensure_geometry_equals(result_, expected_);
+}
+
+template<>
+template<>
+void object::test<6>()
+{
+    set_test_name("non-collection input");
+    useContext();
+    input_ = fromWKT("POLYGON ((0 0, 1 0, 1 1, 0 0))");
+    result_ = GEOSCoverageSimplifyVW_r(ctxt_, input_, 1.0, 0);
+    ensure(!result_);
+}
+
 } // namespace tut

@@ -726,12 +726,13 @@ Geometry* convertCurvesAndExecute(GEOSContextHandle_t extHandle, const Geometry*
         const auto geom1 = convertToLineIfNeeded(extHandle, g1);
 
         auto g3 = f(geom1.get());
+        if (g3) {
+            if (extHandle->lineToCurveParams && (geom1.isLinearized())) {
+                g3 = g3->getCurved(extHandle->lineToCurveParams.value());
+            }
 
-        if (extHandle->lineToCurveParams && (geom1.isLinearized())) {
-            g3 = g3->getCurved(extHandle->lineToCurveParams.value());
+            g3->setSRID(g1->getSRID());
         }
-
-        g3->setSRID(g1->getSRID());
         return g3.release();
     });
 }
@@ -5385,15 +5386,15 @@ extern "C" {
             for (const auto& g : *col) {
                 coverage.push_back(g.get());
             }
+
             CoverageSimplifier cov(coverage);
             std::vector<std::unique_ptr<Geometry>> simple;
-            if (preserveBoundary == 1) {
+            if (preserveBoundary) {
                 simple = cov.simplifyInner(tolerance, &extHandle->progressFunction);
             }
-            else if (preserveBoundary == 0) {
+            else {
                 simple = cov.simplify(tolerance, &extHandle->progressFunction);
             }
-            else return nullptr;
 
             const GeometryFactory* gf = input->getFactory();
             return gf->createGeometryCollection(std::move(simple));
@@ -5479,7 +5480,8 @@ extern "C" {
             for (const auto& g : *col) {
                 coverage.push_back(g.get());
             }
-            geos::coverage::CoverageCleaner c(coverage);
+
+            CoverageCleaner c(coverage);
             if (params) {
                 c.setSnappingDistance(params->snappingDistance);
                 c.setGapMaximumWidth(params->gapMaximumWidth);
