@@ -122,6 +122,17 @@ void object::test<6> ()
         );
 }
 
+// testAdjacentAtHoleTouchingShell
+template<>
+template<>
+void object::test<7> ()
+{
+    checkLocation(
+        "GEOMETRYCOLLECTION (POLYGON ((0 0, 2 2, 4 0, 4 4, 0 4, 0 0), (2 2, 1 3, 3 3, 2 2)), POLYGON ((0 0, 4 0, 2 2, 0 0)))",
+        2, 2, Location::BOUNDARY
+        );
+}
+
 
 
 

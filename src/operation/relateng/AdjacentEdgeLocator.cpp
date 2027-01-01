@@ -50,7 +50,7 @@ Location
 AdjacentEdgeLocator::locate(const CoordinateXY* p)
 {
     NodeSections sections(p);
-    for (const CoordinateSequence* ring : ringList) {
+    for (const PolygonRing& ring : ringList) {
         addSections(p, ring, sections);
     }
     std::unique_ptr<RelateNode> node = sections.createNode();
@@ -63,9 +63,10 @@ AdjacentEdgeLocator::locate(const CoordinateXY* p)
 void
 AdjacentEdgeLocator::addSections(
     const CoordinateXY* p,
-    const CoordinateSequence* ring,
+    const PolygonRing& polyRing,
     NodeSections& sections)
 {
+    const CoordinateSequence* ring = polyRing.pts;
     for (std::size_t i = 0; i < ring->getSize() - 1; i++) {
         const CoordinateXY& p0 = ring->getAt(i);
         const CoordinateXY& pnext = ring->getAt(i+1);
@@ -76,11 +77,11 @@ AdjacentEdgeLocator::addSections(
         else if (p->equals2D(p0)) {
             std::size_t iprev = i > 0 ? i - 1 : ring->getSize() - 2;
             const CoordinateXY& pprev = ring->getAt(iprev);
-            NodeSection *ns = createSection(p, &pprev, &pnext);
+            NodeSection *ns = createSection(polyRing, p, &pprev, &pnext);
             sections.addNodeSection(ns);
         }
         else if (PointLocation::isOnSegment(*p, p0, pnext)) {
-            NodeSection *ns = createSection(p, &p0, &pnext);
+            NodeSection *ns = createSection(polyRing, p, &p0, &pnext);
             sections.addNodeSection(ns);
         }
     }
@@ -89,14 +90,15 @@ AdjacentEdgeLocator::addSections(
 
 /* private */
 NodeSection*
-AdjacentEdgeLocator::createSection(const CoordinateXY* p,
+AdjacentEdgeLocator::createSection(const PolygonRing& polyRing,
+    const CoordinateXY* p,
     const CoordinateXY* prev,
     const CoordinateXY* next)
 {
     if (prev->distance(*p) == 0 || next->distance(*p) == 0) {
         //System.out.println("Found zero-length section segment");
     };
-    return new NodeSection(true, Dimension::A, 1, 0, nullptr, false, prev, *p, next);
+    return new NodeSection(true, Dimension::A, polyRing.polyId, polyRing.ringId, nullptr, false, prev, *p, next);
 }
 
 
@@ -116,10 +118,11 @@ AdjacentEdgeLocator::addRings(const Geometry* geom)
 {
     if (const Polygon* poly = dynamic_cast<const Polygon*>(geom)) {
         const LinearRing* shell = poly->getExteriorRing();
-        addRing(shell, true);
+        int polyId = static_cast<int>(ringList.size());
+        addRing(shell, polyId, 0);
         for (std::size_t i = 0; i < poly->getNumInteriorRing(); i++) {
             const LinearRing* hole = poly->getInteriorRingN(i);
-            addRing(hole, false);
+            addRing(hole, polyId, static_cast<int>(i + 1));
         }
     }
     else if (geom->isCollection()) {
@@ -133,14 +136,14 @@ AdjacentEdgeLocator::addRings(const Geometry* geom)
 
 /* private */
 void
-AdjacentEdgeLocator::addRing(const LinearRing* ring, bool requireCW)
+AdjacentEdgeLocator::addRing(const LinearRing* ring, int polyId, int ringId)
 {
     if (ring->isEmpty()) {
         return;
     }
 
     const CoordinateSequence* pts = ring->getCoordinatesRO();
-    bool isFlipped = requireCW == Orientation::isCCW(pts);
+    bool isFlipped = (ringId == 0) == Orientation::isCCW(pts);
 
     valid::RepeatedPointTester rpt;
     bool hasRepeatedPoints = rpt.hasRepeatedPoint(pts);
@@ -162,11 +165,11 @@ AdjacentEdgeLocator::addRing(const LinearRing* ring, bool requireCW)
             localPts->reverse();
         }
 
-        ringList.push_back(localPts.get());
+        ringList.push_back({localPts.get(), polyId, ringId});
         localRingList.push_back(std::move(localPts));
     }
     else {
-        ringList.push_back(pts);
+        ringList.push_back({pts, polyId, ringId});
     }
     return;
 }

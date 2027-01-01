@@ -81,9 +81,15 @@ public:
 
 private:
 
+    struct PolygonRing {
+        const CoordinateSequence* pts;
+        int polyId;
+        int ringId;
+    };
+
     // Members
 
-    std::vector<const CoordinateSequence*> ringList;
+    std::vector<PolygonRing> ringList;
 
     /*
      * When we have to reorient rings, we end up allocating new
@@ -97,10 +103,11 @@ private:
 
     void addSections(
         const CoordinateXY* p,
-        const CoordinateSequence* ring,
+        const PolygonRing& polyRing,
         NodeSections& sections);
 
     NodeSection* createSection(
+        const PolygonRing& polyRing,
         const CoordinateXY* p,
         const CoordinateXY* prev,
         const CoordinateXY* next);
@@ -109,7 +116,7 @@ private:
 
     void addRings(const Geometry* geom);
 
-    void addRing(const LinearRing* ring, bool requireCW);
+    void addRing(const LinearRing* ring, int polyId, int ringId);
 
 
 };
