@@ -5480,10 +5480,8 @@ extern "C" {
             for (const auto& g : *col) {
                 coverage.push_back(g.get());
             }
-            if (coverage.empty()) {
-            return linearized->getFactory()->createGeometryCollection();
-        }
-        geos::coverage::CoverageCleaner c(coverage);
+
+            CoverageCleaner c(coverage);
             if (params) {
                 c.setSnappingDistance(params->snappingDistance);
                 c.setGapMaximumWidth(params->gapMaximumWidth);
