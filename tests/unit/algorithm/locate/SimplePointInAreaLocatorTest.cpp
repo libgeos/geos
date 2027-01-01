@@ -1,4 +1,5 @@
 #include <tut/tut.hpp>
+#include <tut/tut_macros.hpp>
 
 #include <geos/algorithm/locate/SimplePointInAreaLocator.h>
 #include <geos/geom/Location.h>
@@ -6,6 +7,7 @@
 
 using geos::geom::CoordinateXY;
 using geos::geom::Location;
+using geos::algorithm::locate::SimplePointInAreaLocator;
 
 namespace tut {
 
@@ -37,6 +39,55 @@ void object::test<1>()
     checkLocation(*g, {1, 1}, Location::BOUNDARY); // vertex of hole
     checkLocation(*g, {2, 1}, Location::BOUNDARY); // boundary of hole
     checkLocation(*g, {2.5, 1.5}, Location::EXTERIOR); // inside hole
+}
+
+template<>
+template<>
+void object::test<2>()
+{
+    auto point = reader.read("POINT (1 1)");
+    auto point2 = reader.read("POINT (100 100)");
+    auto multiPoint = reader.read("MULTIPOINT (1 1, 11 11)");
+    auto multiPoint2 = reader.read("MULTIPOINT (100 100, 200 200)");
+    auto poly = reader.read("POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))");
+    auto multiPoly = reader.read("MULTIPOLYGON (((0 0, 10 0, 10 10, 0 10, 0 0)), ((10 10, 20 10, 20 20, 10 20, 10 10)))");
+
+    // isAnyPointContained
+    ensure(SimplePointInAreaLocator::isAnyPointContained(*point, *poly));
+    ensure(SimplePointInAreaLocator::isAnyPointContained(*point, *multiPoly));
+    ensure(SimplePointInAreaLocator::isAnyPointContained(*multiPoint, *poly));
+    ensure(SimplePointInAreaLocator::isAnyPointContained(*multiPoint, *multiPoly));
+    ensure(!SimplePointInAreaLocator::isAnyPointContained(*point2, *poly));
+    ensure(!SimplePointInAreaLocator::isAnyPointContained(*point2, *multiPoly));
+    ensure(!SimplePointInAreaLocator::isAnyPointContained(*multiPoint2, *poly));
+    ensure(!SimplePointInAreaLocator::isAnyPointContained(*multiPoint2, *multiPoly));
+
+    // argument order reversed
+    ensure_THROW(SimplePointInAreaLocator::isAnyPointContained(*poly, *point), geos::util::GEOSException);
+}
+
+
+template<>
+template<>
+void object::test<3>() {
+    set_test_name("empty point");
+
+    auto emptyPoint = reader.read("POINT EMPTY");
+    auto curvePoly = reader.read("CURVEPOLYGON (CIRCULARSTRING (0 0, 2 2, 4 0, 2 -2, 0 0))");
+
+    ensure(!SimplePointInAreaLocator::isAnyPointContained(*emptyPoint, *curvePoly));
+}
+
+template<>
+template<>
+void object::test<4>()
+{
+    set_test_name("MultiPoint with empty component");
+
+    auto multiPoint = reader.read("MULTIPOINT (EMPTY, (1 1))");
+    auto curvePoly = reader.read("CURVEPOLYGON (CIRCULARSTRING (0 0, 2 2, 4 0, 2 -2, 0 0))");
+
+    ensure(SimplePointInAreaLocator::isAnyPointContained(*multiPoint, *curvePoly));
 }
 
 }
