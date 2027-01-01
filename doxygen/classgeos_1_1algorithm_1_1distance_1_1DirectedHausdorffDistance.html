@@ -50,7 +50,6 @@ $(function() {
 <a href="#pub-types">Public Types</a> &#124;
 <a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="#pub-static-methods">Static Public Member Functions</a> &#124;
-<a href="#friends">Friends</a> &#124;
 <a href="classgeos_1_1algorithm_1_1distance_1_1DirectedHausdorffDistance-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">geos::algorithm::distance::DirectedHausdorffDistance Class Reference</div></div>
 </div><!--header-->
@@ -86,11 +85,6 @@ Static Public Member Functions</h2></td></tr>
 <tr class="memitem:a78f913d6edc699cb6febec43ea97f434" id="r_a78f913d6edc699cb6febec43ea97f434"><td class="memItemLeft" align="right" valign="top">static std::optional&lt; <a class="el" href="#aa66be92d05fdb030d2c24fe5e91bf354">PointPair</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a78f913d6edc699cb6febec43ea97f434">hausdorffDistancePoints</a> (const <a class="el" href="classgeos_1_1geom_1_1Geometry.html">geom::Geometry</a> &amp;a, const <a class="el" href="classgeos_1_1geom_1_1Geometry.html">geom::Geometry</a> &amp;b)</td></tr>
 <tr class="memitem:a9ca1c91d2f7d80c48456a4627c7ae2b4" id="r_a9ca1c91d2f7d80c48456a4627c7ae2b4"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9ca1c91d2f7d80c48456a4627c7ae2b4">isFullyWithinDistance</a> (const <a class="el" href="classgeos_1_1geom_1_1Geometry.html">geom::Geometry</a> &amp;a, const <a class="el" href="classgeos_1_1geom_1_1Geometry.html">geom::Geometry</a> &amp;b, double maxDistance)</td></tr>
 <tr class="memitem:a1f2aad522f908e318ec4c3b79519154c" id="r_a1f2aad522f908e318ec4c3b79519154c"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1f2aad522f908e318ec4c3b79519154c">isFullyWithinDistance</a> (const <a class="el" href="classgeos_1_1geom_1_1Geometry.html">geom::Geometry</a> &amp;a, const <a class="el" href="classgeos_1_1geom_1_1Geometry.html">geom::Geometry</a> &amp;b, double maxDistance, double tolerance)</td></tr>
-</table><table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-friends" class="groupheader"><a id="friends" name="friends"></a>
-Friends</h2></td></tr>
-<tr class="memitem:a793741d49ffd51397aa5e733370183b0" id="r_a793741d49ffd51397aa5e733370183b0"><td class="memItemLeft" align="right" valign="top"><a id="a793741d49ffd51397aa5e733370183b0" name="a793741d49ffd51397aa5e733370183b0"></a>
-class&#160;</td><td class="memItemRight" valign="bottom"><b>DHDSegment</b></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Computes the directed Hausdorff distance from one geometry to another. The directed Hausdorff distance is the maximum distance any point on a query geometry A can be from a target geometry B. Equivalently, every point in the query geometry is within that distance of the target geometry. The class can compute a pair of points at which the distance is attained: [ farthest A point, nearest B point ].</p>

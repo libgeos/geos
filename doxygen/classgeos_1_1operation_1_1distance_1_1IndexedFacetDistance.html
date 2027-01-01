@@ -70,10 +70,13 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a0f74cfece82435b6bbe1d08a68d3ff6a" id="r_a0f74cfece82435b6bbe1d08a68d3ff6a"><td class="memItemLeft" align="right" valign="top">std::unique_ptr&lt; <a class="el" href="classgeos_1_1geom_1_1CoordinateSequence.html">geom::CoordinateSequence</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0f74cfece82435b6bbe1d08a68d3ff6a">nearestPoints</a> (const <a class="el" href="classgeos_1_1geom_1_1Geometry.html">geom::Geometry</a> *g) const</td></tr>
 <tr class="memdesc:a0f74cfece82435b6bbe1d08a68d3ff6a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the nearest points on the base geometry and the given geometry.  <br /></td></tr>
 <tr class="memitem:ac81b59437038369c634e44d2bf5e2eb4" id="r_ac81b59437038369c634e44d2bf5e2eb4"><td class="memItemLeft" align="right" valign="top">geom::CoordinateXY&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac81b59437038369c634e44d2bf5e2eb4">nearestPoint</a> (const geom::CoordinateXY &amp;p) const</td></tr>
-<tr class="memitem:aed762c036679d71f1faf637d58ae0ed4" id="r_aed762c036679d71f1faf637d58ae0ed4"><td class="memItemLeft" align="right" valign="top"><a id="aed762c036679d71f1faf637d58ae0ed4" name="aed762c036679d71f1faf637d58ae0ed4"></a>
-double&#160;</td><td class="memItemRight" valign="bottom"><b>distance</b> (const geom::CoordinateXY &amp;p) const</td></tr>
-<tr class="memitem:a07d0f87b009446001f386b504cf6d38f" id="r_a07d0f87b009446001f386b504cf6d38f"><td class="memItemLeft" align="right" valign="top"><a id="a07d0f87b009446001f386b504cf6d38f" name="a07d0f87b009446001f386b504cf6d38f"></a>
-double&#160;</td><td class="memItemRight" valign="bottom"><b>distance</b> (const geom::CoordinateXY &amp;p0, const geom::CoordinateXY &amp;p1) const</td></tr>
+<tr class="memdesc:ac81b59437038369c634e44d2bf5e2eb4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the nearest point on the base geometry to a point.  <br /></td></tr>
+<tr class="memitem:ae07b001f6dbdd8dd91de267bd9e6d4d1" id="r_ae07b001f6dbdd8dd91de267bd9e6d4d1"><td class="memItemLeft" align="right" valign="top">double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae07b001f6dbdd8dd91de267bd9e6d4d1">distancePoint</a> (const geom::CoordinateXY &amp;p) const</td></tr>
+<tr class="memdesc:ae07b001f6dbdd8dd91de267bd9e6d4d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the distance from the base geometry to a point.  <br /></td></tr>
+<tr class="memitem:a1dac2e7a09297b004a44d74b8fc22481" id="r_a1dac2e7a09297b004a44d74b8fc22481"><td class="memItemLeft" align="right" valign="top">double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1dac2e7a09297b004a44d74b8fc22481">distanceSegment</a> (const geom::CoordinateXY &amp;p0, const geom::CoordinateXY &amp;p1) const</td></tr>
+<tr class="memdesc:a1dac2e7a09297b004a44d74b8fc22481"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the distance from the base geometry to a line segment.  <br /></td></tr>
+<tr class="memitem:ad37f0708fa6cdcab4b3665aae2b3b95f" id="r_ad37f0708fa6cdcab4b3665aae2b3b95f"><td class="memItemLeft" align="right" valign="top">double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad37f0708fa6cdcab4b3665aae2b3b95f">distanceArc</a> (const geom::CoordinateXY &amp;p0, const geom::CoordinateXY &amp;p1, const geom::CoordinateXY &amp;p2) const</td></tr>
+<tr class="memdesc:ad37f0708fa6cdcab4b3665aae2b3b95f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the distance from the base geometry to a circular arc.  <br /></td></tr>
 <tr class="memitem:a8f7baf79c9605b9a31044fee0c5ed4ba" id="r_a8f7baf79c9605b9a31044fee0c5ed4ba"><td class="memItemLeft" align="right" valign="top"><a id="a8f7baf79c9605b9a31044fee0c5ed4ba" name="a8f7baf79c9605b9a31044fee0c5ed4ba"></a>
 <a class="el" href="classgeos_1_1operation_1_1distance_1_1CoordinateSequenceLocation.html">CoordinateSequenceLocation</a>&#160;</td><td class="memItemRight" valign="bottom"><b>nearestLocation</b> (const geom::CoordinateXY &amp;p) const</td></tr>
 </table><table class="memberdecls">
@@ -115,7 +118,7 @@ static bool&#160;</td><td class="memItemRight" valign="bottom"><b>isWithinDistan
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel explicit">explicit</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -196,7 +199,101 @@ static bool&#160;</td><td class="memItemRight" valign="bottom"><b>isWithinDistan
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>the distance between facets of the geometries </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="#ad8f572c168dbf4ea336181c76eed30b1">isWithinDistance()</a>, and <a class="el" href="#ac81b59437038369c634e44d2bf5e2eb4">nearestPoint()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="#ad8f572c168dbf4ea336181c76eed30b1">isWithinDistance()</a>.</p>
+
+</div>
+</div>
+<a id="ad37f0708fa6cdcab4b3665aae2b3b95f" name="ad37f0708fa6cdcab4b3665aae2b3b95f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad37f0708fa6cdcab4b3665aae2b3b95f">&#9670;&#160;</a></span>distanceArc()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">double geos::operation::distance::IndexedFacetDistance::distanceArc </td>
+          <td>(</td>
+          <td class="paramtype">const geom::CoordinateXY &amp;</td>          <td class="paramname"><span class="paramname"><em>p0</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const geom::CoordinateXY &amp;</td>          <td class="paramname"><span class="paramname"><em>p1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const geom::CoordinateXY &amp;</td>          <td class="paramname"><span class="paramname"><em>p2</em></span>&#160;) const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Computes the distance from the base geometry to a circular arc. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">p0</td><td>the first endpoint of the arc </td></tr>
+    <tr><td class="paramname">p1</td><td>the arc control point </td></tr>
+    <tr><td class="paramname">p2</td><td>the second endpoint of the arc </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>the distance </dd></dl>
+
+</div>
+</div>
+<a id="ae07b001f6dbdd8dd91de267bd9e6d4d1" name="ae07b001f6dbdd8dd91de267bd9e6d4d1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae07b001f6dbdd8dd91de267bd9e6d4d1">&#9670;&#160;</a></span>distancePoint()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">double geos::operation::distance::IndexedFacetDistance::distancePoint </td>
+          <td>(</td>
+          <td class="paramtype">const geom::CoordinateXY &amp;</td>          <td class="paramname"><span class="paramname"><em>p</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Computes the distance from the base geometry to a point. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">p</td><td>the point coordinate </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>the distance </dd></dl>
+
+</div>
+</div>
+<a id="a1dac2e7a09297b004a44d74b8fc22481" name="a1dac2e7a09297b004a44d74b8fc22481"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1dac2e7a09297b004a44d74b8fc22481">&#9670;&#160;</a></span>distanceSegment()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">double geos::operation::distance::IndexedFacetDistance::distanceSegment </td>
+          <td>(</td>
+          <td class="paramtype">const geom::CoordinateXY &amp;</td>          <td class="paramname"><span class="paramname"><em>p0</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const geom::CoordinateXY &amp;</td>          <td class="paramname"><span class="paramname"><em>p1</em></span>&#160;) const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Computes the distance from the base geometry to a line segment. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">p0</td><td>the first endpoint of the line segment </td></tr>
+    <tr><td class="paramname">p1</td><td>the second endpoint of the line segment </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>the distance </dd></dl>
 
 </div>
 </div>
@@ -249,16 +346,15 @@ static bool&#160;</td><td class="memItemRight" valign="bottom"><b>isWithinDistan
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Computes the nearest point on the target geometry to a point.</p>
+
+<p>Computes the nearest point on the base geometry to a point. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">p</td><td>the point coordinate </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>the nearest point on the target geometry </dd></dl>
-
-<p class="reference">References <a class="el" href="#a6fe2effb5e9fff357f2c2aab5c7d1b10">distance()</a>.</p>
+<dl class="section return"><dt>Returns</dt><dd>the nearest point on the base geometry </dd></dl>
 
 </div>
 </div>
