@@ -158,6 +158,7 @@ LinkedLine::getCoordinates() const
 {
     // Create CoordinateSequence with the same dimensions as the original m_coord
     std::unique_ptr<CoordinateSequence> coords(new CoordinateSequence(0, m_coord.hasZ(), m_coord.hasM()));
+    coords->reserve(m_size + (m_isRing ? 1 : 0));
     std::size_t len = m_isRing ? m_coord.size() - 1 : m_coord.size();
     for (std::size_t i = 0; i < len; i++) {
         if (hasCoordinate(i)) {

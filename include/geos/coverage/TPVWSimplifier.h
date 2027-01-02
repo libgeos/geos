@@ -87,8 +87,8 @@ public:
         double areaTolerance;
         bool isFreeRing;
         const Envelope* envelope;
-        std::size_t nbPts;
-        LinkedLine linkedLine;
+        const CoordinateSequence& coordinates;
+        std::size_t sizeAfterRemovals;
         VertexSequencePackedRtree vertexIndex;
         std::size_t minEdgeSize;
 
@@ -111,9 +111,9 @@ public:
 
         std::unique_ptr<CoordinateSequence> simplify(EdgeIndex& edgeIndex);
 
-        void createQueue(Corner::PriorityQueue& pq);
+        void createQueue(const LinkedLine& linkedLine, Corner::PriorityQueue& pq);
 
-        void addCorner(std::size_t i, Corner::PriorityQueue& cornerQueue);
+        void addCorner(const LinkedLine& linkedLine, std::size_t i, Corner::PriorityQueue& cornerQueue);
 
         bool isRemovable(Corner& corner, EdgeIndex& edgeIndex) const;
 
@@ -142,6 +142,7 @@ public:
          * @param cornerQueue the corner queue
          */
         void removeCorner(
+            LinkedLine& linkedLine,
             Corner& corner,
             Corner::PriorityQueue& cornerQueue);
 
