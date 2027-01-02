@@ -13,6 +13,7 @@
  *
  **********************************************************************/
 
+#include <geos/algorithm/LineIntersector.h>
 #include <geos/algorithm/Orientation.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/Dimension.h>
@@ -305,6 +306,13 @@ bool
 RelateGeometry::hasBoundary()
 {
     return getLocator()->hasBoundary();
+}
+
+/* public */
+bool
+RelateGeometry::isCrossingOnBoundary(const algorithm::LineIntersector& li)
+{
+    return getLocator()->isCrossingOnBoundary(li);
 }
 
 

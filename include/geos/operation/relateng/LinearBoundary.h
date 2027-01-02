@@ -25,6 +25,7 @@
 namespace geos {
 namespace algorithm {
     class BoundaryNodeRule;
+    class LineIntersector;
 }
 namespace geom {
     class CoordinateXY;
@@ -60,6 +61,8 @@ public:
     bool hasBoundary() const;
 
     bool isBoundary(const CoordinateXY* pt) const;
+
+    bool isCrossingOnBoundary(const algorithm::LineIntersector& li) const;
 
 
 private:
