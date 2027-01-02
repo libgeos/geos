@@ -126,6 +126,13 @@ BufferBuilder::~BufferBuilder()
     delete intersectionAdder;
 }
 
+/*private*/
+bool
+BufferBuilder::hasInteriorIntersections() const
+{
+    return intersectionAdder != nullptr && intersectionAdder->hasInteriorIntersection();
+}
+
 /*public*/
 std::unique_ptr<Geometry>
 BufferBuilder::bufferLineSingleSided(const Geometry* g, double distance,

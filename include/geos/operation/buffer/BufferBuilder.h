@@ -179,6 +179,9 @@ public:
         double distance, bool leftSide);
 
 private:
+    friend class BufferOp;
+
+    bool hasInteriorIntersections() const;
 
     /**
      * Compute the change in depth as an edge is crossed from R to L
