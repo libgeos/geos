@@ -180,9 +180,9 @@ public:
     /// FIXME: refactor memory management of this
     ///
     geom::CoordinateSequence*
-    getCoordinates()
+    getCoordinates(bool close = true)
     {
-        closeRing();
+        if (close) closeRing();
         geom::CoordinateSequence* ret = ptList;
         ptList = nullptr;
         return ret;

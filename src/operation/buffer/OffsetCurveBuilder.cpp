@@ -161,7 +161,8 @@ OffsetCurveBuilder::getOffsetCurve(
     else {
         computeOffsetCurve(inputPts, isRightSide, segGen);
     }
-    std::unique_ptr<CoordinateSequence> curvePts = segGen.getCoordinates();
+    //-- An open raw offset must not have an artificial segment back to its start.
+    std::unique_ptr<CoordinateSequence> curvePts = segGen.getCoordinates(inputPts->isRing());
     // for right side line is traversed in reverse direction, so have to reverse generated line
     if (isRightSide)
         curvePts->reverse();

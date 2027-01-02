@@ -107,9 +107,9 @@ public:
     }
 
     std::unique_ptr<geom::CoordinateSequence>
-    getCoordinates()
+    getCoordinates(bool close = true)
     {
-        return std::unique_ptr<geom::CoordinateSequence>(segList.getCoordinates());
+        return std::unique_ptr<geom::CoordinateSequence>(segList.getCoordinates(close));
     }
 
     void
