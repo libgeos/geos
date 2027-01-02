@@ -138,6 +138,7 @@ TPVWSimplifier::simplify(geos::util::ProgressFunction* progressFunction)
 
     std::vector<std::unique_ptr<LineString>> result;
     const size_t iterCount = edges.size();
+    result.reserve(iterCount);
     const size_t notificationInterval = std::max<size_t>(1, iterCount / 100);
     if (progressFunction)
     {
@@ -171,6 +172,7 @@ TPVWSimplifier::createEdges(
     if (lines == nullptr)
         return edges;
     const size_t iterCount = lines->getNumGeometries();
+    edges.reserve(iterCount);
     const size_t notificationInterval = std::max<size_t>(1, iterCount / 100);
     for (size_t i = 0, iNotify = 0; i < iterCount; ++i) {
         const LineString* line = lines->getGeometryN(i);
@@ -192,17 +194,15 @@ TPVWSimplifier::Edge::Edge(const LineString* p_inputLine, bool p_isFreeRing, dou
     : areaTolerance(p_areaTolerance)
     , isFreeRing(p_isFreeRing)
     , envelope(p_inputLine->getEnvelopeInternal())
-    , nbPts(p_inputLine->getNumPoints())
-    , linkedLine(*(p_inputLine->getCoordinatesRO()))
-    , vertexIndex(*(p_inputLine->getCoordinatesRO()))
-    , minEdgeSize(p_inputLine->getCoordinatesRO()->isRing() ? 3 : 2)
+    , coordinates(*p_inputLine->getCoordinatesRO())
+    , sizeAfterRemovals(coordinates.size())
+    , vertexIndex(coordinates)
+    , minEdgeSize(coordinates.isRing() ? 3 : 2)
 {
-    // linkedLine = new LinkedLine(pts);
-    // minEdgeSize = linkedLine.isRing() ? 3 : 2;
-    // vertexIndex = new VertexSequencePackedRtree(pts);
-    //-- remove ring duplicate final vertex
-    if (linkedLine.isRing()) {
-        vertexIndex.remove(nbPts-1);
+    // The closing coordinate duplicates the first vertex of a ring.
+    if (minEdgeSize == 3) {
+        --sizeAfterRemovals;
+        vertexIndex.remove(sizeAfterRemovals);
     }
 }
 
@@ -210,7 +210,7 @@ TPVWSimplifier::Edge::Edge(const LineString* p_inputLine, bool p_isFreeRing, dou
 const Coordinate&
 TPVWSimplifier::Edge::getCoordinate(std::size_t index) const
 {
-    return linkedLine.getCoordinate(index);
+    return coordinates.getAt(index);
 }
 
 /* public */
@@ -224,15 +224,18 @@ TPVWSimplifier::Edge::getEnvelopeInternal() const
 std::size_t
 TPVWSimplifier::Edge::size() const
 {
-    return linkedLine.size();
+    return sizeAfterRemovals;
 }
 
 /* private */
 std::unique_ptr<CoordinateSequence>
 TPVWSimplifier::Edge::simplify(EdgeIndex& edgeIndex)
 {
+    // Only the edge being simplified needs a mutable next/previous list.
+    // Other edges are queried through their point index and original points.
+    LinkedLine linkedLine(coordinates);
     Corner::PriorityQueue cornerQueue;
-    createQueue(cornerQueue);
+    createQueue(linkedLine, cornerQueue);
     while (! cornerQueue.empty() && size() > minEdgeSize) {
         //Corner corner = cornerQueue.poll();
         Corner corner = cornerQueue.top();
@@ -246,7 +249,7 @@ TPVWSimplifier::Edge::simplify(EdgeIndex& edgeIndex)
         if (corner.getArea() > areaTolerance)
             break;
         if (isRemovable(corner, edgeIndex) ) {
-            removeCorner(corner, cornerQueue);
+            removeCorner(linkedLine, corner, cornerQueue);
         }
     }
     return linkedLine.getCoordinates();
@@ -254,12 +257,12 @@ TPVWSimplifier::Edge::simplify(EdgeIndex& edgeIndex)
 
 /* private */
 void
-TPVWSimplifier::Edge::createQueue(Corner::PriorityQueue& cornerQueue)
+TPVWSimplifier::Edge::createQueue(const LinkedLine& linkedLine, Corner::PriorityQueue& cornerQueue)
 {
     std::size_t minIndex = (linkedLine.isRing() && isFreeRing) ? 0 : 1;
-    std::size_t maxIndex = nbPts - 1;
+    std::size_t maxIndex = coordinates.size() - 1;
     for (std::size_t i = minIndex; i < maxIndex; i++) {
-        addCorner(i, cornerQueue);
+        addCorner(linkedLine, i, cornerQueue);
     }
     return;
 }
@@ -267,10 +270,11 @@ TPVWSimplifier::Edge::createQueue(Corner::PriorityQueue& cornerQueue)
 /* private */
 void
 TPVWSimplifier::Edge::addCorner(
+    const LinkedLine& linkedLine,
     std::size_t i,
     Corner::PriorityQueue& cornerQueue)
 {
-    if (isFreeRing || (i != 0 && i != nbPts-1)) {
+    if (isFreeRing || (i != 0 && i != coordinates.size() - 1)) {
         Corner corner(&linkedLine, i);
         if (corner.getArea() <= areaTolerance) {
             cornerQueue.push(corner);
@@ -294,12 +298,12 @@ TPVWSimplifier::Edge::isRemovable(
     //-- check if corner base equals line (2-pts)
     //-- if so, don't remove corner, since that would collapse to the line
         if (edge != this && edge->size() == 2) {
-            // TODO xxxxxx make linkedLine coordinates local
-            // to linkedline and return a reference, update
-            // simplify to clone reference at final step
-            auto linePts = edge->linkedLine.getCoordinates();
-            if (corner.isBaseline(linePts->getAt(0), linePts->getAt(1)))
+            // Rings retain at least three vertices. A two-point edge is
+            // open, and its endpoints have not moved.
+            if (corner.isBaseline(edge->getCoordinate(0),
+                                  edge->getCoordinate(edge->coordinates.size() - 1))) {
                 return false;
+            }
         }
     }
     return true;
@@ -341,6 +345,7 @@ TPVWSimplifier::Edge::query(const Envelope& cornerEnv) const
 /* private */
 void
 TPVWSimplifier::Edge::removeCorner(
+    LinkedLine& linkedLine,
     Corner& corner,
     Corner::PriorityQueue& cornerQueue)
 {
@@ -348,11 +353,12 @@ TPVWSimplifier::Edge::removeCorner(
     std::size_t prev = linkedLine.prev(index);
     std::size_t next = linkedLine.next(index);
     linkedLine.remove(index);
+    sizeAfterRemovals = linkedLine.size();
     vertexIndex.remove(index);
 
     //-- potentially add the new corners created
-    addCorner(prev, cornerQueue);
-    addCorner(next, cornerQueue);
+    addCorner(linkedLine, prev, cornerQueue);
+    addCorner(linkedLine, next, cornerQueue);
 }
 
 /************************************************************************/

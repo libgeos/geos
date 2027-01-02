@@ -13,6 +13,7 @@
  *
  **********************************************************************/
 
+#include <algorithm>
 #include <map>
 #include <unordered_map>
 
@@ -22,6 +23,7 @@
 #include <geos/coverage/VertexRingCounter.h>
 #include <geos/geom/Coordinate.h>
 #include <geos/geom/CoordinateSequence.h>
+#include <geos/geom/CoordinateSequenceFilter.h>
 #include <geos/geom/Geometry.h>
 #include <geos/geom/GeometryFactory.h>
 #include <geos/geom/LineSegment.h>
@@ -258,19 +260,68 @@ CoverageRingEdges::next(std::size_t index, const CoordinateSequence& ring)
 Coordinate::UnorderedSet
 CoverageRingEdges::findMultiRingNodes(const std::vector<const Geometry*>& coverage)
 {
-    std::map<Coordinate, std::size_t> vertexRingCount;
-    VertexRingCounter::count(coverage, vertexRingCount);
+    using geom::CoordinateXY;
+    struct VertexReferences : geom::CoordinateSequenceFilter {
+        std::vector<const CoordinateXY*> points;
+        bool finite = true;
+
+        void filter_ro(const CoordinateSequence& seq, std::size_t i) override
+        {
+            // A ring's closing coordinate already represents the first vertex.
+            if (i == 0 && seq.isRing()) {
+                return;
+            }
+            const auto& point = seq.getAt<CoordinateXY>(i);
+            finite = finite && point.isValid();
+            points.push_back(&point);
+        }
+
+        bool isDone() const override { return !finite; }
+        bool isGeometryChanged() const override { return false; }
+    } vertices;
+
+    std::size_t count = 0;
+    for (const auto* geom : coverage) {
+        count += geom->getNumPoints();
+    }
+    vertices.points.reserve(count);
+    for (const auto* geom : coverage) {
+        geom->apply_ro(vertices);
+        if (!vertices.finite) {
+            break;
+        }
+    }
+
     Coordinate::UnorderedSet nodes;
-    // for (Coordinate v : vertexCount.keySet()) {
-    //     if (vertexCount.get(v) > 2) {
-    //         nodes.add(v);
-    //     }
-    // }
-    for (const auto &mapPair : vertexRingCount) {
-        const Coordinate& v = mapPair.first;
-        std::size_t count = mapPair.second;
-        if (count > 2)
-            nodes.insert(v);
+    if (!vertices.finite) {
+        // Preserve the existing behaviour for input outside valid coverage.
+        std::vector<const CoordinateXY*>().swap(vertices.points);
+        std::map<Coordinate, std::size_t> counts;
+        VertexRingCounter::count(coverage, counts);
+        for (const auto& entry : counts) {
+            if (entry.second > 2) {
+                nodes.insert(entry.first);
+            }
+        }
+        return nodes;
+    }
+
+    // Only the coordinates occurring more than twice are needed. Sort
+    // references to the input XY coordinates rather than allocating a tree
+    // node for every distinct vertex.
+    auto& points = vertices.points;
+    std::sort(points.begin(), points.end(), [](const CoordinateXY* a, const CoordinateXY* b) {
+        return *a < *b;
+    });
+    for (std::size_t start = 0; start < points.size();) {
+        std::size_t end = start + 1;
+        while (end < points.size() && *points[start] == *points[end]) {
+            ++end;
+        }
+        if (end - start > 2) {
+            nodes.emplace(*points[start]);
+        }
+        start = end;
     }
     return nodes;
 }
