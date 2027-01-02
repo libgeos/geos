@@ -279,4 +279,21 @@ void object::test<20> ()
 }
   
 
+// https://github.com/libgeos/geos/issues/1627
+template<>
+template<>
+void object::test<21> ()
+{
+    const std::string a = "LINESTRING (6 1, 2 0, 3 2, 5 0)";
+    const std::string split = "LINESTRING (6 1, 4 0.5, 2 0, 3 2, 5 0)";
+    checkRelate(a, split, "1FFF0FFF2");
+    checkRelate(split, a, "1FFF0FFF2");
+    checkEquals(a, split, true);
+    checkRelate(a, "LINESTRING (5 0, 3 2, 2 0, 4 0.5, 6 1)", "1FFF0FFF2");
+
+    const std::string bent = "LINESTRING (6 1, 4 0.5000000000000001, 2 0, 3 2, 5 0)";
+    checkRelate(a, bent, "1F1F0F1F2");
+    checkRelate(bent, a, "1F1F0F1F2");
+}
+
 } // namespace tut
